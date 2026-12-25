@@ -4,7 +4,7 @@
 const decision = id => { const d = doc('decision/' + id); return objeto(d) ? d : {}; };
 const decidir = (id, v, extra = {}) => poner('decision/' + id, v ? { v, f: ahora(), ...extra } : null);
 const respuesta = id => { const r = doc('respuesta/' + id); return objeto(r) ? r : null; };
-const porFecha = (a, b) => String(b[1].f || '').localeCompare(String(a[1].f || '')) || b[0].localeCompare(a[0]);
+const porFecha = (a, b) => fecha(b[1].f) - fecha(a[1].f) || b[0].localeCompare(a[0]);
 const consejos = () => docs('consejo').filter(([, c]) => objeto(c) && c.t).sort(porFecha);
 const preguntas = () => docs('pregunta').filter(([id, p]) => objeto(p) && p.t && !respuesta(id)).sort((a, b) => nro(a[1].orden, 9) - nro(b[1].orden, 9) || porFecha(a, b));
 const propuestas = () => docs('propuesta').filter(([id, p]) => objeto(p) && p.t && !decision(id).v).sort(porFecha);

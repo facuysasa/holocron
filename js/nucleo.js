@@ -70,7 +70,8 @@ const irA = (t, v, cls = '') => `<a class="btn ${cls}" href="#${v}">${t}</a>`;
 const U = { filtro: '', busca: '', historia: 0, paso: 0, apuntes: 'todos', torneo: 64, abiertos: new Set() };
 const B = {}, VISTAS = {}, LUEGO = {}, ACC = {}, CAMBIA = {};
 const bloque = (k, cls = '', tag = 'section', arg = '') => `<${tag} class="${cls}" data-b="${k}"${arg ? ` data-arg="${esc(arg)}"` : ''}>${B[k](arg)}</${tag}>`;
-function pintar(...ks) { for (const k of ks) $$(`[data-b="${k}"]`).forEach(e => { const f = document.activeElement; if (!(e.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.type !== 'checkbox')) e.innerHTML = unir(B[k](e.dataset.arg || '')); }); }
+/* si estabas leyendo lo último de la charla, lo sigue mostrando */
+function pintar(...ks) { for (const k of ks) $$(`[data-b="${k}"]`).forEach(e => { const f = document.activeElement, abajo = e.matches('.hilo') && e.scrollHeight - e.scrollTop - e.clientHeight < 90; if (!(e.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.type !== 'checkbox')) e.innerHTML = unir(B[k](e.dataset.arg || '')); if (abajo) bajarHilo(); }); }
 const heroe = ({ foto: f, jefe, color, t, lema, dice, extra = '' }) => `<header class="heroe b-${color}"><div class="cine">${foto(f) ? `<img src="${esc(foto(f))}" alt="">` : '<span class="estrellas"></span>'}</div>
   <div class="hc">${jefe ? `<button type="button" class="hjefe" data-a="ficha" data-id="${jefe}" aria-label="Ver a ${agente(jefe).n}">${foto('j-' + jefe) ? `<span class="cara xl ${color}"><img src="${esc(foto('j-' + jefe))}" alt="${agente(jefe).n}"></span>` : cara(jefe, 'xl', color)}</button>` : ''}<div class="ht"><h1>${t}</h1>${lema ? `<p class="lema">${lema}</p>` : ''}${dice ? `<p class="dice"><b class="t-${color}">${agente(jefe).n}</b> <span>«${dice}»</span></p>` : ''}${extra}</div></div></header>`;
 const vacio = (t, extra = '') => `<div class="vacio"><p>${t}</p>${extra}</div>`;
