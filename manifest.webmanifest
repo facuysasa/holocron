@@ -1,0 +1,23 @@
+{
+  "name": "Holocrón",
+  "short_name": "Holocrón",
+  "description": "Tus mazos, tus rivales y tu equipo de agentes, en un solo lugar.",
+  "lang": "es",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070A0F",
+  "theme_color": "#070A0F",
+  "icons": [
+    { "src": "iconos/holocron-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "iconos/holocron-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "iconos/holocron-mascara.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Chat con Yoda", "url": "./#chat" },
+    { "name": "Mis mazos", "url": "./#mazos" },
+    { "name": "Dejarle algo a R2-D2", "url": "./#hyperspace" }
+  ],
+  "share_target": { "action": "./", "method": "GET", "params": { "title": "n", "text": "t", "url": "u" } }
+}
