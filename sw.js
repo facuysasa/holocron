@@ -1,5 +1,5 @@
 /* Guarda la app en el equipo para que abra sin internet. Los dibujos de las cartas y tus datos no pasan por acá. */
-const CAJA = 'holocron-1';
+const CAJA = 'holocron-3';
 const APP = ['./', 'estilo.css', 'manifest.webmanifest', 'iconos/holocron.svg', 'iconos/holocron-192.png',
   ...['saira-600', 'saira-700', 'barlow-500', 'barlow-600', 'barlow-700'].map(f => `fuentes/${f}.woff2`),
   ...['cartas-base', 'meta', 'partidas', 'nucleo', 'memoria', 'cartas', 'swudb', 'cuentas', 'equipo', 'replay', 'aprender', 'mazo', 'cruce', 'vistas', 'hyper', 'agentes', 'chat', 'qr', 'conexion', 'app'].map(f => `js/${f}.js`)];
