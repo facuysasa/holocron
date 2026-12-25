@@ -11,7 +11,7 @@ const ganadas = l => l.filter(g => g.gana === g.yo).length;
 
 /* ---------- golpes: qué hizo cada unidad en cada mano ---------- */
 const RARO = { golpes: 2, dano: 14 };            // dos golpes más que copias en mesa, o 14 de daño una sola carta: pasa en 1 de cada 16 partidas
-const _golpes = new Map(); memoria.alCambiar(t => { if (t.includes('partida')) _golpes.clear(); });
+const _golpes = new Map(); memoria.alTocar(t => { if (t === 'partida') _golpes.clear(); });
 function golpes(g) {
   if (_golpes.has(g.id)) return _golpes.get(g.id); const R = [], par = f => ({ a: f(), b: f() }), mesa = par(() => new Map()), encima = par(() => new Map()), jugo = par(() => new Set());
   for (const y of g.r) {

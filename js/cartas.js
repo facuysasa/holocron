@@ -2,7 +2,7 @@
 const RAREZA = { C: 'Común', U: 'Infrecuente', R: 'Rara', L: 'Legendaria', S: 'Especial' }, TIPO = { U: 'Unidad', E: 'Evento', G: 'Mejora', L: 'Líder', B: 'Base' };
 const ASPECTO = { V: 'azul', C: 'verde', A: 'rojo', U: 'amarillo' };
 let INDICE = null, PORNUM = null;
-memoria.alCambiar(t => { if (t.includes('cartas')) INDICE = null; });
+memoria.alTocar(t => { if (t === 'cartas') INDICE = null; });
 function indice() {
   if (INDICE) return INDICE;
   INDICE = new Map(); PORNUM = new Map(); const grupos = [];
@@ -38,7 +38,7 @@ const marca = id => ({ busca: 0, proxy: 0, falta: 0, ...(objeto(doc('marca/' + i
 function marcar(id, x) { const m = { ...marca(id), ...x }; m.busca = m.busca ? 1 : 0; m.proxy = limite(m.proxy); poner('marca/' + id, m); }
 /* las C y U se dan por tenidas salvo que avises; de las demás cuenta lo que dice tu colección. null: todavía no lo sé */
 function tengo(id) { const c = carta(id); if (!c) return 0; const m = marca(c.id); if (m.falta) return Math.max(0, 3 - m.falta); if ('CU'.includes(c.r) && c.t !== 'L') return 99; const k = coleccion(); return k ? Math.max(0, +k.tengo[c.id] || 0) : null; }
-let _piden = null; memoria.alCambiar(t => { if (t.some(x => 'mio mazo decision'.includes(x))) _piden = null; });
+let _piden = null; memoria.alTocar(t => { if (t === 'mio' || t === 'mazo' || t === 'decision') _piden = null; });
 /* qué carta usa qué mazo tuyo, y cuántas */
 function piden() {
   if (_piden) return _piden; const r = new Map(); for (const id of misMazos()) { const m = mazo(id), l = [...leerLista(m.m), ...leerLista(m.s)], t = new Map(); for (const [n, c] of l) t.set(c, (t.get(c) || 0) + n); if (m.b && carta(m.b)) t.set(uno(m.b), 1); if (l.length) t.set(m.l, 1); for (const [c, n] of t) { const x = r.get(c) || { usa: 0, mazos: [] }; x.usa = Math.max(x.usa, n); x.mazos.push(id); r.set(c, x); } }

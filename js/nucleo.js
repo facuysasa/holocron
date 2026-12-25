@@ -49,7 +49,7 @@ const EMBLEMA = {
 function cara(id, tam = 'm', color) {
   const a = agente(id), c = color || a.color || 'oro', grande = tam === 'l' || tam === 'xl', f = foto((grande ? 'g-' : 'c-') + id) || foto('c-' + id), n = a.n || id;
   if (f) return `<span class="cara ${tam} ${c}"><img src="${esc(f)}" alt="${esc(n)}" loading="lazy" decoding="async"></span>`;
-  if (a.lider && REALES) return `<span class="cara carta ${tam} ${c}"><svg viewBox="0 0 48 48" aria-hidden="true">${EMBLEMA.mazo}</svg><img src="${dibujo(carta(a.lider) || {})}" alt="${esc(n)}" loading="lazy" decoding="async" data-real></span>`;
+  if (a.lider && REALES) return `<span class="cara carta ${tam} ${c}"><svg viewBox="0 0 48 48" aria-hidden="true">${EMBLEMA.mazo}</svg><i><img src="${dibujo(carta(a.lider) || {})}" alt="${esc(n)}" loading="lazy" decoding="async" data-real></i></span>`;
   if (a.lider) return `<span class="cara letra ${tam} ${c}" role="img" aria-label="${esc(n)}"><b>${esc(n.replace(/^(the|the client) /i, '').slice(0, 2))}</b></span>`;
   return `<span class="cara sin ${tam} ${c}" role="img" aria-label="${esc(n)}"><svg viewBox="0 0 48 48" aria-hidden="true">${EMBLEMA[id] || EMBLEMA[a.eq] || EMBLEMA.mazo}</svg></span>`;
 }

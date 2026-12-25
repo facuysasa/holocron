@@ -5,7 +5,7 @@
 /* ---------- el meta: torneos públicos, de fábrica o los que trajo el bot ---------- */
 const tabla = T => Object.fromEntries(Object.entries(objeto(T) ? T : {}).map(([k, v]) => [k, String(v).split(' ').map(c => { const [g, p, e] = c.split('-').map(Number); return [g || 0, p || 0, e || 0]; })]));
 /* los mazos del meta: los de fábrica y los que suma tu bot cuando el meta cambia («rival/…») */
-let _riv = null, _porClave = null; memoria.alCambiar(t => { if (t.includes('rival') || t.includes('cartas')) _riv = _porClave = _meta = null; });
+let _riv = null, _porClave = null; memoria.alTocar(t => { if (t === 'rival' || t === 'cartas') _riv = _porClave = _meta = null; });
 const DEL_META = () => _riv ||= { ...MAZOS_META, ...Object.fromEntries(docs('rival').filter(([, x]) => objeto(x) && x.n && carta(x.l)).map(([id, x]) => [id, { ...MAZOS_META[id], n: texto(x.n, 60), l: uno(texto(x.l, 12)), c: ['azul', 'verde', 'rojo', 'amarillo'].includes(x.c) ? x.c : 'gris', ...(carta(x.b) ? { b: uno(x.b) } : {}), ...(x.uso == null ? {} : { uso: entre(0, nro(x.uso), 100) }) }])) };
 let _meta = null, _de = null;
 function meta() {
@@ -33,8 +33,7 @@ function mazo(id) {
 }
 
 /* ---------- partidas: las de fábrica más las que trajeron vos o el bot ---------- */
-let _p = null, _pn = -1, _ver = 0;
-memoria.alCambiar(t => { if (t.includes('partida')) _p = null; _ver++; _fichas.clear(); });
+let _p = null; memoria.alTocar(t => { if (t === 'partida') _p = null; if (t !== 'medida' && t !== 'medicion') _fichas.clear(); });
 const _fichas = new Map();
 function partidas() {
   if (_p) return _p; const m = new Map(PARTIDAS_BASE.map(g => [g.id, g]));
@@ -164,7 +163,7 @@ function curva(id, hasta = 7) {
 
 /* ---------- en tus manos ---------- */
 /* las listas que tuvo un mazo tuyo, reconstruidas desde la vigente hacia atrás */
-const _vers = new Map(); memoria.alCambiar(t => { if (t.includes('mazo') || t.includes('mio')) _vers.clear(); });
+const _vers = new Map(); memoria.alTocar(t => { if (t === 'mazo' || t === 'mio') _vers.clear(); });
 const pila = l => { const m = new Map(); for (const [n, c] of leerLista(l)) m.set(c, (m.get(c) || 0) + n); return m; };
 const distintas = (a, b) => { let d = 0; for (const [c, n] of a) d += Math.max(0, n - (b.get(c) || 0)); return d; };
 function versiones(id) {

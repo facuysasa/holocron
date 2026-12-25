@@ -2,7 +2,7 @@
    Primero se guardan en este dispositivo y después viajan a tu base, así la app también anda sin internet.
    Qué documentos hay y quién escribe cada uno está en grok/CONTRATO.md. */
 const memoria = (() => {
-  const D = new Map(), S = new Map(), oyentes = []; let bd = null, modo = 'aca', cola = new Set(), pinta = 0, claude = null, relojClaude = 0;
+  const D = new Map(), S = new Map(), oyentes = [], toques = []; let bd = null, modo = 'aca', cola = new Set(), pinta = 0, claude = null, relojClaude = 0;
   const TEXTO = { cargando: 'Abriendo la memoria', bien: 'Memoria al día', guardando: 'Guardando', aca: 'Guardado solo acá', corte: 'Sin internet, guardo acá', espera: 'Falta aprobar este equipo', error: 'No pude guardar' };
   const estado = m => { if (m) modo = m; $$('[data-sync]').forEach(e => { e.dataset.sync = modo; const s = $('span', e); if (s) s.textContent = TEXTO[modo]; e.title = TEXTO[modo]; }); return modo; };
 
@@ -12,7 +12,8 @@ const memoria = (() => {
   const ajuste = { leer: k => disco('ajustes', 'readonly', o => o.get(k)), poner: (k, v) => disco('ajustes', 'readwrite', o => v === undefined ? o.delete(k) : o.put(v, k)) };
 
   const tema = k => k.split('/')[0];
-  function avisar(k) { cola.add(tema(k)); if (!pinta) pinta = setTimeout(() => { pinta = 0; const t = [...cola]; cola.clear(); oyentes.forEach(f => f(t)); }, 0); }
+  /* lo ya calculado se olvida en el acto, para que nadie haga cuentas con datos viejos. Las pantallas se pintan una sola vez, al final */
+  function avisar(k) { const t = tema(k); toques.forEach(f => f(t)); cola.add(t); if (!pinta) pinta = setTimeout(() => { pinta = 0; const t = [...cola]; cola.clear(); oyentes.forEach(f => f(t)); }, 0); }
   const alEntrar = (k, v) => { if (k.startsWith('foto/')) { const d = v?.d; if (/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(d || '')) FOTOS[k.slice(5)] = d; else delete FOTOS[k.slice(5)]; } };
 
   const doc = k => { const d = D.get(k); return d ? d.v : S.get(k) ?? null; };
@@ -60,7 +61,7 @@ const memoria = (() => {
     estado('aca'); navigator.storage?.persist?.().catch(() => { });
   }
   async function vaciar() { D.clear(); Object.keys(FOTOS).forEach(k => delete FOTOS[k]); await disco('docs', 'readwrite', o => o.clear()); }
-  return { doc, docs, poner, cambiar, recibir, pendientes, confirmar, apartar, aSubir, arrancar, vaciar, estado, ajuste, semilla: o => Object.entries(o).forEach(([k, v]) => S.set(k, v)), alCambiar: f => oyentes.push(f), get modo() { return modo; }, get cantidad() { return D.size; }, todo: () => { const r = Object.fromEntries(S); for (const [k, d] of D) if (d.v != null) r[k] = d.v; else delete r[k]; return r; } };
+  return { doc, docs, poner, cambiar, recibir, pendientes, confirmar, apartar, aSubir, arrancar, vaciar, estado, ajuste, semilla: o => Object.entries(o).forEach(([k, v]) => S.set(k, v)), alTocar: f => toques.push(f), alCambiar: f => oyentes.push(f), get modo() { return modo; }, get cantidad() { return D.size; }, todo: () => { const r = Object.fromEntries(S); for (const [k, d] of D) if (d.v != null) r[k] = d.v; else delete r[k]; return r; } };
 })();
 const { doc, docs, poner, cambiar } = memoria;
 /* qué bloques se vuelven a pintar cuando cambia cada tema */
