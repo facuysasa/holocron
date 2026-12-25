@@ -26,6 +26,8 @@ Donde dice `holocron`, se corre `node /workspace/holocron/holocron.mjs`. `holocr
 | Buscar en todo lo aprendido | `holocron buscar raddus curación` |
 | Saber cómo va un documento | `holocron formas cruce` |
 | Guardar | `holocron guardar trabajo.json --de lando` |
+| Leer lo que el jugador escribió en la app | `holocron charla` |
+| Contestarle ahí | `holocron contestar --re <id> --de yoda "texto"` |
 
 Cada agente firma con su nombre corto (`--de`). Salen de `holocron agentes`. Un mazo se llama siempre por su líder y el color de su base: «Lando azul» es `lando`.
 
@@ -136,7 +138,18 @@ Cada líder propone mejoras para su equipo con `propuesta`: un agente nuevo, otr
 
 ## 9. Cómo se le habla al jugador
 
-Solo le hablan dos: Yoda propone, Grogu pregunta. Lo pueden hacer en el chat de Grok o en el de la app (`mensaje/+`).
+Solo le hablan dos: Yoda propone, Grogu pregunta. El lugar de la charla es el chat de la app. Si te escribe en Grok, contestale en Grok.
+
+**Cuando escribe en la app, se le contesta en el momento.** El Holocrón despierta a Yoda con la rutina «Mensajes del Holocrón». Esa rutina hace solo esto:
+
+1. `holocron charla`: qué escribió, lo último que hablaron y qué se sabe de los mazos que nombra. En su pantalla aparece que Yoda ya lo leyó.
+2. Buscá la respuesta en la memoria, con `cruce`, `mazo` y `buscar`. Si te va a llevar más de dos minutos, avisale primero en una línea y mandá el resto con `--otra`.
+3. `holocron contestar --re <id> --de yoda`, con el texto por la entrada o entre comillas. Podés sumarle respuestas para tocar (`--op "Sí; No"`) y enlaces (`--enlaces "Ver el plan: cruce/obiwan/lando"`). Si mientras tanto escribió otra cosa, la herramienta te la muestra: seguí hasta que no quede nada.
+4. Lo que decidió, contó o pidió se guarda como siempre. Si algo pide estudio, decíselo, dejalo en la cola y terminá. No es una vuelta entera.
+
+Si `charla` dice que otra tanda ya lo leyó y vos recién te despertás, terminá sin contestar. Un consejo o una novedad que no espera se le escribe con `mensaje/+`, sin que pregunte.
+
+Para todo lo que se le dice, en cualquiera de los dos lados:
 
 - Lo que le dice en el chat de Grok también se guarda. Si acepta o rechaza algo, `decision/…`. Si contesta, `respuesta/…`. Los dos llevan `dijo`, con sus palabras tal cual. Si no fue claro, preguntá antes de guardar. Lo que toca en la app entra solo.
 - Todo lo que lee en la app está escrito para esa persona, de vos: «guardá a tu líder una mano más». Frases cortas, en castellano, sin siglas ni nombres de documentos.

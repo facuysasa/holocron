@@ -39,6 +39,7 @@ create sequence if not exists holocron.version;
 create table if not exists holocron.timbre (
   uno boolean primary key default true check (uno), url text not null check (url ~ '^https://'), clave text not null default '', ultimo timestamptz
 );
+alter table holocron.timbre add column if not exists pedido bigint;  -- el número del último aviso, para saber qué contestó Grok
 alter table holocron.llaves   enable row level security;
 alter table holocron.docs     enable row level security;
 alter table holocron.historia enable row level security;
@@ -67,18 +68,19 @@ language sql immutable set search_path = '' as $$
      and (rol = 'app' or split_part(k, '/', 1) <> all (array['ajuste', 'mio', 'marca', 'coleccion', 'foto', 'guia']))
 $$;
 
--- toca el timbre, si está puesto y existe pg_net; nunca frena el guardado
+-- toca el timbre, si está puesto y existe pg_net; nunca frena el guardado.
+-- Un mensaje avisa en el momento; lo demás, como mucho cada tres minutos, para no gastar tu cupo de Grok en despertarlo de más
 create or replace function holocron.tocar(motivo text) returns void
 language plpgsql set search_path = '' as $$
-declare t holocron.timbre;
+declare t holocron.timbre; n bigint;
 begin
   select * into t from holocron.timbre for update skip locked;
-  if t.url is null or t.ultimo > now() - interval '20 seconds' then return; end if;
+  if t.url is null or t.ultimo > now() - (case when motivo like 'Mensaje%' then interval '5 seconds' else interval '3 minutes' end) then return; end if;
   if not exists (select 1 from pg_catalog.pg_extension where extname = 'pg_net') then return; end if;
-  update holocron.timbre set ultimo = now();
-  execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 8000)'
+  execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 8000)' into n
     using t.url, jsonb_build_object('motivo', motivo, 'fecha', now()),
           jsonb_strip_nulls(jsonb_build_object('Content-Type', 'application/json', 'Authorization', case when t.clave <> '' then 'Bearer ' || t.clave end));
+  update holocron.timbre set ultimo = now(), pedido = n;
 exception when others then return;
 end $$;
 
@@ -131,7 +133,7 @@ end $$;
 -- guarda documentos: [{"k": "cruce/obiwan/lando", "v": {...}}]. v = null lo oculta, pero queda en la historia
 create or replace function public.holocron_escribir(llave text, docs jsonb) returns jsonb
 language plpgsql security definer set search_path = '' set statement_timeout = '20s' as $$
-declare r holocron.llaves; d jsonb; k0 text; v0 jsonb; a holocron.docs; n0 bigint; sale jsonb := '[]'; avisa boolean := false;
+declare r holocron.llaves; d jsonb; k0 text; v0 jsonb; a holocron.docs; n0 bigint; sale jsonb := '[]'; avisa int := 0;
 begin
   r := holocron.quien(llave);
   if jsonb_typeof(docs) <> 'array' or jsonb_array_length(docs) > 500 then raise exception 'lista invalida' using errcode = '22023'; end if;
@@ -148,9 +150,9 @@ begin
     if a.k is not null and left(k0, 5) <> 'foto/' then insert into holocron.historia (k, v, n, q, f) values (a.k, a.v, a.n, a.q, a.f); end if;
     insert into holocron.docs (k, v, n, q, f) values (k0, v0, n0, r.nombre, now()) on conflict (k) do update set v = excluded.v, n = excluded.n, q = excluded.q, f = excluded.f;
     sale := sale || jsonb_build_object('k', k0, 'n', n0);
-    avisa := avisa or (r.rol = 'app' and split_part(k0, '/', 1) in ('mensaje', 'pedido', 'respuesta') and v0 is not null);
+    if r.rol = 'app' and v0 is not null then avisa := greatest(avisa, case split_part(k0, '/', 1) when 'mensaje' then 2 when 'pedido' then 1 when 'respuesta' then 1 else 0 end); end if;
   end loop;
-  if avisa then perform holocron.tocar('Hay algo nuevo en el Holocron'); end if;
+  if avisa > 0 then perform holocron.tocar(case avisa when 2 then 'Mensaje nuevo en el Holocron' else 'Hay algo nuevo en el Holocron' end); end if;
   return sale;
 end $$;
 
@@ -199,7 +201,19 @@ begin
   r := holocron.quien(llave); if r.rol <> 'app' then raise exception 'solo desde la app' using errcode = '42501'; end if;
   if coalesce(holocron_timbre.url, '') = '' then delete from holocron.timbre where uno; return false; end if;
   if holocron_timbre.url !~ '^https://[A-Za-z0-9.-]+(/|$)' or char_length(holocron_timbre.url) > 500 or char_length(holocron_timbre.clave) > 500 then raise exception 'direccion invalida' using errcode = '22023'; end if;
-  insert into holocron.timbre (uno, url, clave) values (true, holocron_timbre.url, coalesce(holocron_timbre.clave, '')) on conflict (uno) do update set url = excluded.url, clave = excluded.clave, ultimo = null; return true;
+  insert into holocron.timbre (uno, url, clave) values (true, holocron_timbre.url, coalesce(holocron_timbre.clave, '')) on conflict (uno) do update set url = excluded.url, clave = excluded.clave, ultimo = null, pedido = null; return true;
+end $$;
+
+-- cómo anda el timbre: si está puesto, cuándo sonó y qué contestó Grok (200 es que arrancó). Con «probar» lo toca ahora
+create or replace function public.holocron_aviso(llave text, probar boolean default false) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare r holocron.llaves; t holocron.timbre; s int; e text; v boolean;
+begin
+  r := holocron.quien(llave); if r.rol <> 'app' then raise exception 'solo desde la app' using errcode = '42501'; end if;
+  if probar then perform holocron.tocar('Mensaje de prueba del Holocron'); end if;
+  select * into t from holocron.timbre; if t.url is null then return jsonb_build_object('puesto', false); end if;
+  if t.pedido is not null then begin execute 'select status_code, error_msg, timed_out from net._http_response where id = $1' into s, e, v using t.pedido; exception when others then null; end; end if;
+  return jsonb_build_object('puesto', true, 'ultimo', t.ultimo, 'codigo', s, 'error', case when v then 'tarda' else left(e, 200) end);
 end $$;
 
 -- trae un mazo público de swudb: el navegador no puede leerlo directo
@@ -224,7 +238,7 @@ begin
   -- nadie llama a una función salvo que se diga acá
   revoke all on all functions in schema holocron from public;
   revoke all on all tables in schema holocron from public;
-  foreach f in array array['holocron_pedir(text,text,text)', 'holocron_estado(text)', 'holocron_leer(text,bigint,int,text)', 'holocron_escribir(text,jsonb)', 'holocron_historia(text,text,int)', 'holocron_aprobar(text,text,boolean)', 'holocron_equipos(text)', 'holocron_revocar(text,bigint)', 'holocron_timbre(text,text,text)', 'holocron_swudb(text,text)'] loop
+  foreach f in array array['holocron_pedir(text,text,text)', 'holocron_estado(text)', 'holocron_leer(text,bigint,int,text)', 'holocron_escribir(text,jsonb)', 'holocron_historia(text,text,int)', 'holocron_aprobar(text,text,boolean)', 'holocron_equipos(text)', 'holocron_revocar(text,bigint)', 'holocron_timbre(text,text,text)', 'holocron_aviso(text,boolean)', 'holocron_swudb(text,text)'] loop
     execute format('revoke all on function public.%s from public', f);
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('revoke all on function public.%s from authenticated', f); end if;
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('grant execute on function public.%s to anon', f); end if;

@@ -68,6 +68,7 @@ Las rutinas, en mi hora:
 - R2-D2, «Mapa del día», todos los días a las 07:00: `actualizar`, `meta`, `swudb`, buscar lo nuevo, llenar la cola, repartir y despertar a los líderes.
 - R2-D2, «Vuelta», cada dos horas de 09:00 a 23:00: si queda cupo de hoy, otra vuelta con lo más importante de la cola. Si no queda, termina sin despertar a nadie.
 - Yoda, «Reporte», todos los días a las 19:00: lo más importante del día, en `reporte/<fecha>`. Un consejo bueno no espera al reporte.
+- Yoda, «Mensajes del Holocrón», con webhook: cada vez que se dispare, corré `charla` y contestame ahí mismo, en el Holocrón, como dice el contrato. No es una vuelta entera. La dirección y la clave las copio yo de la rutina a la app.
 - Yoda, «Revisión de equipos», los domingos a las 10:00: le pedís a cada líder una mejora para su equipo y me traés las que valgan.
 
 ## 7. Permisos
@@ -84,7 +85,7 @@ Nunca: comprar o vender, escribirle a otra persona, editar mis listas de swudb, 
 4. Guardá una habilidad privada llamada «Holocrón» con este texto: «Para todo lo de Star Wars Unlimited. La primera vez, o si la herramienta lo pide, leé /workspace/holocron/CONTRATO.md entero. Corré `node /workspace/holocron/holocron.mjs novedades --de <tu nombre corto>`. Elegí lo que más puede cambiar una partida del jugador, leé lo que ya se sabe y recién después mirá material nuevo. Escribí lo que aprendiste en un archivo de /workspace/holocron/trabajo y guardalo con `guardar <archivo> --de <tu nombre corto>`. Anotá siempre qué plan cambió. Contestale a tu líder en una línea.»
 5. Creá la tanda 1. A cada Bot mandale un solo mensaje: «Sos <nombre>, <rol>, del equipo <equipo>. Tu nombre corto es <nombre corto> y tu líder es <líder>. En cada vuelta usá la habilidad Holocrón y firmá con tu nombre corto. Solo Yoda y Grogu le escriben al jugador. Guardalo en tu memoria.» La tanda 2 va cuando la 1 haya cerrado dos vueltas completas. La 3, a los tres días o cuando sobre cupo.
 6. Hagan la primera vuelta como dice el contrato. Empiecen por mis partidas, primero las derrotas contra los rivales más jugados.
-7. Rutinas: pedile a R2-D2 que cree las dos suyas y creá vos las dos tuyas. Pedile que pruebe «Mapa del día», y cerrá con `cerrar --semana <cupo usado> --renueva <día en que se renueva>`.
+7. Rutinas: pedile a R2-D2 que cree las dos suyas y creá vos las tres tuyas. Pedile que pruebe «Mapa del día», y cerrá con `cerrar --semana <cupo usado> --renueva <día en que se renueva>`.
 
 ## 9. Cuando termines, contame
 

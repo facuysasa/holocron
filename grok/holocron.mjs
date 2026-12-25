@@ -30,7 +30,7 @@ let C = leerJson(en('llave.json'), {});
 const guardarLlave = () => escribirArchivo(en('llave.json'), JSON.stringify(C, null, 1), 0o600);
 
 /* ---------- lo que se escribe después de la orden ---------- */
-const BANDERAS = new Set(['todo', 'igual', 'mio', 'sin-guardar', 'solo-lista']), OP = {}, PAL = [];
+const BANDERAS = new Set(['todo', 'igual', 'mio', 'sin-guardar', 'solo-lista', 'otra']), OP = {}, PAL = [];
 for (let i = 2, a = process.argv; i < a.length; i++) {
   if (!a[i].startsWith('--')) { PAL.push(a[i]); continue; }
   const [k, ...v] = a[i].slice(2).split('='); OP[k] = v.length ? v.join('=') : BANDERAS.has(k) ? true : a[++i] ?? '';
@@ -308,7 +308,7 @@ const recorte = (t, n = 160) => { t = T.texto(t, 5000).replace(/\s+/g, ' ').trim
 function pendientes() {
   const ya = cerradas(), S = [], va = (t, de, l, como, n = l.length) => { if (l.length) S.push({ t, de, l, como, n }); }, mio = T.misMazos();
   const ms = T.mensajes(), ult = ms.findLastIndex(([, m]) => m.de !== 'vos');
-  va('LE ESCRIBIÓ A YODA Y NADIE CONTESTÓ', ['yoda', 'grogu'], ms.slice(ult + 1).map(([id, m]) => [`mensaje/${id}, ${T.cuando(m.f)}: «${recorte(m.t, 600)}»${m.re ? ` (contesta a mensaje/${m.re})` : ''}`]), 'contestá con «mensaje/+» y "re". Antes buscá en la memoria: «mazo», «cruce», «cuentas», «buscar»');
+  va('LE ESCRIBIÓ A YODA Y NADIE CONTESTÓ', ['yoda', 'grogu'], ms.slice(ult + 1).map(([id, m]) => [`mensaje/${id}, ${T.cuando(m.f)}: «${recorte(m.t, 600)}»${m.re ? ` (contesta a mensaje/${m.re})` : ''}`]), 'contestale con «contestar --re <id>». Antes buscá en la memoria: «mazo», «cruce», «cuentas», «buscar»');
   va('CONTESTÓ UNA PREGUNTA', ['yoda', 'grogu', 'ahsoka'], T.docs('respuesta').filter(([id, r]) => T.objeto(r) && r.t && !ya.has('respuesta/' + id)).map(([id, r]) => { const p = T.doc('pregunta/' + id); return [`respuesta/${id}, para ${r.de || p?.de || 'yoda'}: «${recorte(p?.t || r.q, 200)}» Dijo: «${recorte(r.t, 600)}»`, r.de || p?.de]; }), 'guardá lo que cambia y cerrala: un «aprende» con "cierra":["respuesta/…"]');
   const cj = new Map(T.consejos()), pr = new Map(T.docs('propuesta'));
   va('DECIDIÓ ALGO', ['yoda'], T.docs('decision').filter(([id, d]) => T.objeto(d) && d.v && d.v !== 'visto' && !ya.has('decision/' + id)).map(([id, d]) => {
@@ -351,11 +351,34 @@ function prioridades() {
   return [{ t: 'WINDU: DÓNDE SE GANA MÁS', de: ['windu', 'r2d2'], l: w }, { t: 'THRAWN: A QUIÉN ESTUDIAR PRIMERO', de: ['thrawn', 'r2d2'], l: t }];
 }
 
+/* ---------- la charla con el jugador ---------- */
+/* salen de lo recién bajado, no de la calculadora: así se ve lo que llegó mientras se contestaba */
+const charlaDe = () => Object.entries(M.docs).filter(([k, d]) => k.startsWith('mensaje/') && T.objeto(d.v) && d.v.t).map(([k, d]) => [k.slice(8), d.v]).sort((a, b) => T.fecha(a[1].f) - T.fecha(b[1].f) || a[0].localeCompare(b[0]));
+const sinContestar = () => { const l = charlaDe(); return l.slice(l.findLastIndex(([, m]) => m.de !== 'vos') + 1); };
+const hace = f => { const s = Math.max(0, Math.round((Date.now() - T.fecha(f)) / 1000)); return s < 90 ? `hace ${T.cant(s, 'segundo', 'segundos')}` : s < 5400 ? `hace ${Math.round(s / 60)} minutos` : T.cuando(f); };
+/* deja anotado hasta dónde se leyó: en la app aparece «Yoda ya lo leyó» */
+async function anotarLeido(listo) {
+  const u = charlaDe().findLast(([, m]) => m.de === 'vos')?.[0], a = M.docs['sistema/leido']?.v; if (!u || sinRed || a?.m === u && !!a.listo === !!listo) return;
+  await subir([{ k: 'sistema/leido', v: { f: ahoraLocal(), m: u, ...(listo ? { listo: true } : {}) } }]);
+}
+/* de qué mazos habla un texto. «Luke rojo» es ese; «Luke», todos los que se llaman así */
+function nombrados(t) {
+  const x = ` ${T.llano(t)} `, todos = [...new Set([...T.misMazos(), ...T.RIVALES(), ...Object.keys(T.DEL_META())])].filter(T.mazo).map(id => { const p = T.llano(T.mazo(id).n).split(' '); return { id, color: p.at(-1), corto: p.slice(0, -1).join(' ') || p[0], n: p.join(' ') }; });
+  const l = todos.filter(z => x.includes(` ${z.corto} `)), justos = l.filter(z => x.includes(` ${z.n} `)), suyo = z => l.some(y => y.corto === z.corto && T.esMio(y.id)); return l.filter(z => justos.some(j => j.corto === z.corto) ? justos.includes(z) : T.esMio(z.id) || !suyo(z)).map(z => z.id);
+}
+/* después de contestar: si mientras tanto escribió otra cosa, la muestra para seguir */
+async function loQueLlego() {
+  await bajar(); const l = sinContestar(); if (!l.length) return; await anotarLeido(false);
+  renglon('MIENTRAS CONTESTABAS, ESCRIBIÓ OTRA COSA', l.map(([id, m]) => `mensaje/${id}, ${hace(m.f)}: «${T.texto(m.t, 4000)}»`)); di('  → contestalo también, con «contestar»');
+}
+
 /* ---------- órdenes ---------- */
 const AYUDA = {
   conectar: ['--base https://… --clave sb_publishable_… [--zona America/Argentina/Buenos_Aires]', 'pide entrar a la memoria y da un código para que el jugador lo apruebe en la app'],
   estado: ['', 'si está aprobado, qué hay guardado y cuándo fue la última vuelta'],
   novedades: ['[--de agente] [--todo]', 'todo lo que espera trabajo, y qué conviene estudiar. Es lo primero de cada vuelta'],
+  charla: ['', 'lo que el jugador escribió en la app y todavía no tiene respuesta, con lo último que hablaron. Es lo que corre la rutina que se despierta con cada mensaje'],
+  contestar: ['[--re id] [--de yoda] [--op "Sí; No"] [--enlaces "Ver el plan: cruce/obiwan/lando"] [--otra] <texto>', 'le contesta en el chat de la app. Sin texto, lo lee de la entrada. --otra suma un mensaje más a algo que ya tiene respuesta'],
   agentes: ['[agente]', 'los nombres cortos de todos los agentes y mazos. Con un nombre, su trabajo: qué hace, cuándo, con quién habla y cómo se mide'],
   cuentas: ['', 'los mazos del jugador y los rivales, ordenados, con la calculadora de la app'],
   mazo: ['<mazo>', 'todo de un mazo: lista, matemática, cruces, versiones, combos. Sirve para los suyos y para los rivales'],
@@ -395,11 +418,34 @@ const ORDENES = {
   async novedades() {
     const n = await abrir(), de = OP.de && equipoDe(OP.de), S = pendientes(), q = T.enCola(), p = T.principal(), fila = ['r2d2', 'bb8', 'huyang', 'gnk'].includes(OP.de); let hubo = false;
     di(`${T.larga(T.hoy())}, ${T.hora(T.ahora())}. Modo ${T.MODOS[T.modo()].n}${p ? `, mazo principal ${T.mazo(p).n}` : ''}. Van primero: ${T.primeros(T.modo()).map(i => T.agente(i).n).join(', ')}.${de ? '' : n.length ? ` Cambiaron ${n.length} documentos desde la última vez.` : ' Nada nuevo desde la última vez.'}`);
+    if (!OP.de || ['yoda', 'grogu'].includes(OP.de)) await anotarLeido(!sinContestar().length);
     const c = T.doc('sistema/estado')?.cupo; if (T.objeto(c) && c.semana != null) di(`Cupo: ${T.num(c.semana)} de cada 100 en la semana${c.dia === T.hoy() ? `, ${c.hoy ?? '?'} de cada 100 de lo que toca hoy` : '. Hoy todavía no se anotó'}.`);
     if (de) { const l = paraVos(OP.de, de); if (l.length) { hubo = true; renglon('LO NUEVO PARA VOS DESDE TU ÚLTIMA VUELTA', l); } }
     for (const s of [...S, ...prioridades()]) { const l = s.l.filter(([, a]) => !de || s.de.includes(OP.de) || de.includes(a)).map(([t]) => t); if (!l.length) continue; hubo = true; renglon(s.n > l.length ? `${s.t} (${l.length} de ${s.n})` : s.t, l); if (s.como) di(`  → ${s.como}`); }
     const l = q.filter(([, c]) => !de || fila || T.lista_(c.para).some(x => de.includes(x))); if (l.length) { hubo = true; renglon(`EN LA COLA, SIN VER (${l.length})`, l.slice(0, OP.todo ? 400 : 8).map(([id, c]) => `cola/${id}: ${c.t}${c.para?.length ? `, para ${c.para.join(', ')}` : ''}. ${c.u}`)); }
     if (!hubo) di('\nNada pendiente. Si queda cupo: buscá material nuevo de lo que más conviene estudiar y sumalo a la cola.');
+  },
+  async charla() {
+    await abrir(); const l = charlaDe(), faltan = sinContestar(), p = T.principal(), leido = M.docs['sistema/leido']?.v, otra = faltan.length && T.objeto(leido) && !leido.listo && faltan.some(([id]) => id === leido.m) && Date.now() - T.fecha(leido.f) < 24e4;
+    di(`${T.larga(T.hoy())}, ${T.hora(T.ahora())}. Modo ${T.MODOS[T.modo()].n}${p ? `, mazo principal ${T.mazo(p).n}` : ''}.`);
+    if (otra) di(`\nOTRA TANDA LEYÓ ESTO ${hace(leido.f).toUpperCase()}. Si sos esa misma, seguí. Si recién te despertó un aviso nuevo, terminá acá sin contestar: la que está contestando va a ver también lo que llegó después.`);
+    await anotarLeido(!faltan.length); if (!sinRed) await subir([{ k: 'sistema/bot', v: { ...(T.objeto(T.doc('sistema/bot')) ? T.doc('sistema/bot') : {}), f: ahoraLocal() } }]);
+    renglon('LO ÚLTIMO QUE HABLARON', l.slice(0, l.length - faltan.length).slice(OP.todo ? -200 : -8).map(([, m]) => `${T.cuando(m.f)}, ${m.de === 'vos' ? 'el jugador' : T.agente(m.de).n}: ${recorte(m.t, 500)}`));
+    renglon('TE ESCRIBIÓ Y NO TIENE RESPUESTA', faltan.map(([id, m]) => { const a = m.re && l.find(([k]) => k === m.re)?.[1]; return `mensaje/${id}, ${hace(m.f)}: «${T.texto(m.t, 4000)}»${a ? ` (contesta a «${recorte(a.t, 160)}»)` : ''}`; }));
+    if (faltan.length) {
+      const de = nombrados(faltan.map(([, m]) => m.t).join(' ')), suyos = de.filter(T.esMio), otros = de.filter(i => !T.esMio(i)), con_ = suyos.length ? suyos : p ? [p] : T.misMazos().slice(0, 1), una = id => { const b = T.bueno(id), c = T.conoce(id); return `${T.mazo(id).n} (${id}): gana ${pc(b.ev)} de cada 100, ${T.EVIDENCIA[b.evidencia]}. Aparte, lo conocemos ${T.num(c.nota)} de 10`; };
+      renglon('SUS MAZOS HOY', T.misMazos().sort((a, b) => T.bueno(b).ev - T.bueno(a).ev).map(una)); renglon('LOS QUE NOMBRA', otros.slice(0, 6).map(id => `${T.mazo(id).n} (${id})${T.meta().uso[id] ? `: es ${T.num(T.meta().uso[id])} de cada 100 rivales` : ''}. ${con_.map(m => { const c = T.cruceDe(m, id); return c ? `${T.mazo(m).n} le gana ${T.aCiegas(T.bueno(m), c) ? 'no se sabe cuánto' : pc(c.p) + ' de cada 100'}${T.doc(`cruce/${m}/${id}`) ? '' : ', sin plan escrito'}: «cruce ${m} ${id}»` : ''; }).filter(Boolean).join('. ')}`));
+      const ult = faltan.at(-1)[0]; di(`\nCÓMO SEGUIR\n  1. Leé lo que ya se sabe antes de contestar: ${[...new Set([...otros.slice(0, 2).flatMap(r => con_.slice(0, 2).map(m => `«cruce ${m} ${r}»`)), ...suyos.slice(0, 2).map(m => `«mazo ${m}»`), '«buscar <palabras>»'])].join(', ')}.\n  2. Contestale acá mismo, con lo que encontraste: node ${en('holocron.mjs')} contestar --re ${ult} --de yoda <<'FIN'\n     (el texto, en las líneas que haga falta)\n     FIN\n     Una sola respuesta alcanza para todo lo que escribió. Si te va a llevar más de dos minutos, avisale primero en una línea y mandá el resto con --otra.\n  3. Si decidió, contó o pidió algo, guardalo también: «decision/…», «respuesta/…», «resultado/…», «aprende/…». Si le toca a otro, mandale una línea a su Bot.`);
+    }
+    const S = pendientes().filter(s => ['CONTESTÓ UNA PREGUNTA', 'DECIDIÓ ALGO', 'DEJÓ MATERIAL', 'PIDIÓ ESTUDIAR UN CRUCE'].includes(s.t)); for (const s of S) { renglon(s.t, s.l.slice(0, 6).map(([t]) => t)); di(`  → ${s.como}`); }
+    di(faltan.length ? `${S.length ? '\nPrimero contestale. De lo demás, hacé ahora solo lo que se cierra en un paso. El resto queda para la próxima vuelta.' : ''}` : S.length ? '\nNo hay mensajes sin contestar. De esto, hacé ahora solo lo que se cierra en un paso. El resto queda para la próxima vuelta.' : '\nNo hay nada sin contestar: era una prueba del aviso, u otra tanda ya contestó. Terminá acá.');
+  },
+  async contestar() {
+    let t = PAL.join(' ').trim(); if (!t || t === '-') t = fs.readFileSync(0, 'utf8').trim(); else if (/^[^\s]+\.(md|txt)$/.test(t) && fs.existsSync(t)) t = fs.readFileSync(t, 'utf8').trim(); if (!t) throw new Corte('Falta el texto de la respuesta.');
+    await abrir(); const l = charlaDe(), re = String(OP.re || sinContestar().at(-1)?.[0] || '').replace(/^mensaje\//, ''), i = l.findIndex(([id]) => id === re), partes = x => String(x || '').split(/\s*;\s+/).map(y => y.trim()).filter(Boolean); if (OP.re && i < 0) throw new Corte(`No existe «mensaje/${re}». Mirá «charla».`);
+    const ya = i >= 0 && l[i][1].de === 'vos' && l.find(([, m], j) => m.de !== 'vos' && (m.re === re || j > i)); if (ya && !OP.otra) throw new Corte(`Eso ya tiene respuesta, ${hace(ya[1].f)}: «${recorte(ya[1].t, 300)}». Si querés sumarle algo, agregá --otra.`);
+    const enlaces = partes(OP.enlaces).map(x => { const m = x.match(/^(.*?):\s+(\S+)$/); return m ? { u: m[2], t: m[1] } : { u: x }; }), op = partes(OP.op), r = preparar('mensaje/+', { t, de: OP.de || 'yoda', ...(re ? { re } : {}), ...(enlaces.length ? { enlaces } : {}), ...(op.length ? { op } : {}) }); if (r.mal.length) throw new Corte(`No lo mandé:\n${r.mal.map(m => '  · ' + m).join('\n')}`);
+    const u = l.findLast(([, m]) => m.de === 'vos')?.[0]; await subir([{ k: r.k, v: r.v }, { k: 'sistema/bot', v: { ...(T.objeto(T.doc('sistema/bot')) ? T.doc('sistema/bot') : {}), f: ahoraLocal() } }, ...(u ? [{ k: 'sistema/leido', v: { f: ahoraLocal(), m: u, listo: true } }] : [])]); di('Listo: ya lo ve en la app.'); await loQueLlego();
   },
   async agentes() {
     await abrir(); if (PAL[0]) { const m = es.agente(PAL[0]); if (m) throw new Corte(m); const a = T.agente(PAL[0]); di(`${a.n} (${a.id}). ${a.rol}${T.EQUIPOS[a.eq] ? `, ${T.EQUIPOS[a.eq].n}` : ''}.`); for (const [t, x] of [['Qué hace', a.hace], ['Cuándo trabaja', a.cuando], ['Con quién habla', T.hablaCon(a.id).map(i => T.agente(i).n).join(', ')], ['Cómo se mide', a.mide]]) if (x) di(`  ${t}: ${x}`); return; }
@@ -479,6 +525,7 @@ const ORDENES = {
     const t = PAL[0] && PAL[0] !== '-' ? fs.readFileSync(PAL[0], 'utf8') : fs.readFileSync(0, 'utf8'); let x; try { x = JSON.parse(t); } catch (e) { throw new Corte(`Eso no es JSON válido: ${e.message}`); } if (!x || typeof x !== 'object' || Array.isArray(x) || !Object.keys(x).length) throw new Corte('Va como {"clave":{…},"otra/clave":{…}}');
     await abrir(); const l = Object.entries(x).map(([k, v]) => [k, preparar(k, v)]), mal = l.filter(([, r]) => r.mal.length); if (mal.length) throw new Corte(`No guardé nada. Hay que corregir:\n${mal.map(([k, r]) => `  ${k}\n${r.mal.map(m => '    · ' + m).join('\n')}`).join('\n')}\n«formas <documento>» muestra cómo va cada uno.`);
     if (OP['sin-guardar']) di('Está todo bien. No lo guardé, como pediste.'); else { await subir(l.map(([, r]) => ({ k: r.k, v: r.v }))); const f = Date.parse(T.doc('sistema/bot')?.f || 0); if (!(Date.now() - f < 3e5)) { T.poner('sistema/bot', { f: ahoraLocal() }); await subirPendientes(); } } for (const [, r] of l) di(`${OP['sin-guardar'] ? 'Bien' : 'Guardado'}: ${r.k}${r.avisos.length ? `\n  ${r.avisos.join('\n  ')}` : ''}`);
+    if (!OP['sin-guardar'] && l.some(([, r]) => r.k.startsWith('mensaje/') && r.v)) { await anotarLeido(true); await loQueLlego(); }
   },
   async traer() {
     await abrir(); const l = PAL.map(T.Replay.slugDe).filter(Boolean); if (!l.length) throw new Corte('Pasame enlaces o códigos de KaraBuddy, como r_abc123.'); let n = 0;
