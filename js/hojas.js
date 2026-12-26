@@ -1,5 +1,6 @@
 /* La primera hoja de cada mazo público: cómo se juega, en datos que la IA del Dojo puede usar. Está armada con la lista de cada uno.
-   Cuando el agente de un mazo escribe la suya (hoja/<mazo>), esa manda, y la va corrigiendo con lo que ve en videos y en las partidas del Dojo. */
+   Cuando el agente de un mazo escribe la suya (hoja/<mazo>), esa manda, y la va corrigiendo con lo que ve en videos y en las partidas del Dojo.
+   Estas quedan como están: son la vara. Contra la IA que juega con ellas se mide, cada semana, si lo que aprendieron los agentes sirve (dojo.js, «si la IA mejora») */
 
 /* rivales que juegan casi todo en el espacio: contra ellos conviene guardar lo que saca naves */
 const DE_NAVES = ['vader', 'luke', 'wedge'];

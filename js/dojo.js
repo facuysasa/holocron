@@ -185,6 +185,47 @@ function docsDeBatalla(id, datos, lista, { en = 'app', sigue = false, n = POR_BA
 /* cuántas ganó cada uno */
 const marcador = id => { const l = lista_(dojo(id).juegos).filter(x => objeto(x) && x.gana), n = q => l.filter(x => x.gana === q).length; return { a: n('a'), b: n('b'), son: l.length }; };
 
+/* ---------- si la IA mejora ---------- */
+/* Una vez por semana, la IA con lo que sabe hoy juega contra la IA del primer día, y queda en avance/<fecha>. De cada cruce se juegan dos partidas con las mismas cartas, y en la segunda se cambia de lado quién sabe lo de hoy: lo único distinto es lo que aprendieron los agentes.
+   El primer día de un mazo público es su HOJAS_BASE, que por eso ya no se toca. El de un mazo tuyo, o el de un rival nuevo, es patron/<mazo>: lo que sabía antes de la primera corrección */
+const CADA_MEDIDA = 7, POR_MEDIDA = 200, PRIMER_AVANCE = '2026-12-26';
+const CAMPOS_IA = ['inicial', 'curva', 'guardar', 'recurso', 'clave', 'elige', 'estilo', 'combos', 'contra', 'desde', 'reglas'];
+/* sin campos vacíos y siempre en el mismo orden: así dos hojas iguales se ven iguales */
+const enOrden = x => Array.isArray(x) ? x.map(enOrden) : objeto(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, enOrden(x[k])]).filter(([, y]) => y != null && !(typeof y === 'object' && !Object.keys(y).length))) : x;
+/* de una hoja, solo lo que la IA usa al jugar */
+const loQueJuega = h => enOrden(Object.fromEntries(CAMPOS_IA.map(c => [c, h?.[c]])));
+const fotoDe = id => { const s = saberDojo(id); return { ...s, hoja: loQueJuega(s.hoja) }; };
+const primerDia = id => { const p = doc('patron/' + id)?.s; return objeto(p) && objeto(p.hoja) ? p : HOJAS_BASE[id] ? { hoja: loQueJuega(HOJAS_BASE[id]), practica: { d: {} }, combos: [] } : null; };
+/* los mazos que hoy se juegan distinto que el primer día. Lo que la IA aprende sola, partida a partida, entra en la medida, pero mueve tan poco que no alcanza para estar acá */
+const cambiados = () => [...new Set([...misMazos(), ...RIVALES(), ...docs('hoja').map(([k]) => k)])].filter(id => { const a = mazo(id)?.m && primerDia(id), b = a && fotoDe(id), f = x => JSON.stringify(enOrden({ h: x.hoja, c: x.combos })); return a && f(a) !== f(b); });
+/* las medidas terminadas, de la última a la primera, y la que está a medias */
+const avances = () => docs('avance').filter(([f, d]) => esDia(f) && objeto(d) && d.v && nro(d.n) > 0).sort((a, b) => b[0].localeCompare(a[0]));
+const avanceEnCurso = () => { const u = avances()[0]?.[0] || '', x = docs('avance').filter(([f, d]) => esDia(f) && objeto(d) && !d.v && f > u && diasDesde(f) <= CADA_MEDIDA + 2).sort((a, b) => b[0].localeCompare(a[0]))[0]; return x ? { id: x[0], n: nro(x[1].n), van: nro(x[1].van) } : null; };
+/* toca una vez por semana, y solo si alguna hoja cambió desde la última */
+function tocaMedir() {
+  const u = avances()[0]?.[0] || PRIMER_AVANCE, van = cambiados(), dias = diasDesde(u), nuevas = van.filter(id => elDia(doc('hoja/' + id)?.f || '') >= u || lecciones(id).some(x => x.de === 'vos' && elDia(x.f) >= u));
+  return { toca: dias >= CADA_MEDIDA && nuevas.length > 0, dias, ultima: u, van, nuevas };
+}
+/* qué cruces se juegan: todos contra todos entre los que cambiaron, así cada partida prueba dos hojas a la vez. Si son pocos, completan los rivales más jugados */
+function crucesMedida(pares, van = cambiados(), no = []) {
+  const si = van.filter(k => !no.includes(k)), l = [...si, ...masJugados(12).filter(k => !van.includes(k) && !no.includes(k) && mazo(k)?.m).slice(0, Math.max(0, 6 - si.length))], R = []; if (!si.length || l.length < 2) return R; if (l.length % 2) l.push('');
+  for (let v = 0; R.length < pares; v++) { for (let i = 0; i < l.length / 2 && R.length < pares; i++) { const a = l[i], b = l[l.length - 1 - i]; if (a && b && (si.includes(a) || si.includes(b))) R.push(v % 2 ? [b, a] : [a, b]); } l.splice(1, 0, l.pop()); }
+  return R;
+}
+/* la cuenta. l: [número de partida, quién ganó]. En las pares, el primero del cruce juega con lo de hoy; en las impares, el segundo. Se cuentan solo los pares completos.
+   Entre dos IA iguales cada una gana una de las dos: cuánto se apartan los pares de eso da el margen, que es de 95 de cada 100. «mazos»: con lo de hoy ganó, con lo del primer día ganó, de cuántas cada vez.
+   «bajan»: los mazos que juegan peor, sin contar lo que cambió el de enfrente. Con tan pocas partidas de cada uno, solo se ve si una hoja rompió algo */
+function cuentaMedida(cruces, l) {
+  const P = new Map(), M = {}, D = []; for (const [i, g] of l) if (g === 'a' || g === 'b') { const k = i >> 1; if (!P.has(k)) P.set(k, []); P.get(k)[i & 1] = g; }
+  for (const [k, x] of P) { if (!x[0] || !x[1] || !cruces[k]) continue; const par = cruces[k]; par.forEach((id, j) => { const yo = j ? 'b' : 'a', m = M[id] ||= [0, 0, 0]; m[0] += +(x[j] === yo); m[1] += +(x[1 - j] === yo); m[2]++; }); D.push([par[0], par[1], +(x[0] === 'a') - +(x[1] === 'a')]); }
+  const m = D.length, gana = D.reduce((s, x) => s + 1 + x[2], 0), n = 2 * m, p = n ? gana / n : .5, varia = m > 1 ? (D.reduce((s, x) => s + (1 + x[2] - 2 * p) ** 2, 0) + .25) / (m - 1) : 1, error = 1.96 * Math.sqrt(varia / Math.max(1, m)) / 2;
+  const E = Object.fromEntries(Object.keys(M).map(k => [k, 0])); for (let v = 0; v < 60; v++) for (const id in E) { let s = 0; for (const [a, b, d] of D) if (a === id) s += d - E[b]; else if (b === id) s += d - E[a]; E[id] = s / (M[id][2] + 3); }
+  const resto = Math.sqrt(D.reduce((s, [a, b, d]) => s + (d - E[a] - E[b]) ** 2, 0) / Math.max(1, m - Object.keys(E).length)), bajan = Object.keys(E).filter(id => M[id][2] >= 8 && E[id] < -2.5 * Math.max(.2, resto) / Math.sqrt(M[id][2])).sort((a, b) => E[a] - E[b]);
+  return { n, gana, margen: Math.round(1000 * error) / 10, v: p - error > .5 ? 'mejor' : p + error < .5 ? 'peor' : 'igual', mazos: M, bajan, efecto: Object.fromEntries(Object.entries(E).map(([k, x]) => [k, Math.round(100 * x)])) };
+}
+/* los que bajaron en la última medida y todavía nadie corrigió */
+const hojasQueBajan = () => { const [f, d] = avances()[0] || []; return d ? lista_(d.bajan).filter(id => mazo(id) && !(fecha(doc('hoja/' + id)?.f || 0) > fecha(d.f || f))) : []; };
+
 /* ---------- qué batalla conviene ---------- */
 /* Enseña más la que junta tres cosas: los dos agentes conocen a fondo su mazo, del cruce entre ellos se sabe poco o todavía no le encontramos la vuelta, y ese rival se juega mucho. */
 const A_FONDO = 5;
