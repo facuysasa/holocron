@@ -98,7 +98,7 @@ const EFECTOS = [
   [/^deploy (.+?)(?: as a pilot upgrade on (.+))?$/, (m, T) => `despliega a ${T(m[1])}${m[2] ? ` como piloto de ${T(m[2])}` : ''}`], [/^gain the Force$/, () => 'gana la Fuerza'], [/^use the Force$/, () => 'usa la Fuerza'],
   [/^play (.+) from (their|.+'s) (hand|deck|discard pile|resource row)(?: using \w+)?$/, (m, T) => `juega ${T(m[1])} desde ${m[2] === 'their' ? { hand: 'su mano', deck: 'su mazo', 'discard pile': 'su descarte', 'resource row': 'sus recursos' }[m[3]] : `${DE_DONDE[m[3]]} del rival`}`], [/^initiate an attack with (.+)$/, (m, T) => `ataca con ${T(m[1])}`],
   [/^attach (.+) to (.+)$/, (m, T) => `le pone ${T(m[1])} a ${T(m[2])}`], [/^prevent all damage to (.+)$/, (m, T) => `evita todo el daño a ${T(m[1])}`], [/^cancel the effects of (.+)$/, (m, T) => `anula ${T(m[1])}`], [/^pay (\d+) resources?$/, m => `paga ${cant(+m[1], 'recurso', 'recursos')}`],
-  [/^choose (Vigilance|Command|Aggression|Cunning|Villainy|Heroism)$/, m => `elige ${m[1]}`], [/^make (\S+) discard (?:a card|(\d+) cards)$/, (m, T) => `hace que ${T(m[1])} descarte ${m[2] ? `${m[2]} cartas` : 'una carta'}`], [/^make (\S+) draw (?:a card|(\d+) cards)$/, (m, T) => `hace que ${T(m[1])} robe ${m[2] ? `${m[2]} cartas` : 'una carta'}`], [/^make (\S+) create (an?|\d+) (.+?) tokens?$/, (m, T) => `le da a ${T(m[1])} ${ficha(m[2], m[3])}`],
+  [/^choose (Vigilance|Command|Aggression|Cunning|Villainy|Heroism)$/, m => `elige ${m[1]}`], [/^make (\S+) (discard|draw) (?:a card|(\d+) cards)$/, (m, T) => { const n = m[3] ? `${m[3]} cartas` : 'una carta', d = m[2] === 'discard'; return m[1] === 'themself' ? `${d ? 'descarta' : 'roba'} ${n}` : `hace que ${T(m[1])} ${d ? 'descarte' : 'robe'} ${n}`; }], [/^make (\S+) create (an?|\d+) (.+?) tokens?$/, (m, T) => `le da a ${T(m[1])} ${ficha(m[2], m[3])}`],
   [/^discount the next unit/, () => 'abarata su próxima unidad'], [/^use (.+)'s When Defeated ability$/, (m, T) => `usa lo que hace ${T(m[1])} al morir`]
 ];
 const J = ['\u27ea', '\u27eb'], C = ['\u27e8', '\u27e9'];
@@ -108,8 +108,8 @@ function plano(x, cartas) {
   if (/^player/.test(x.type || '')) return J[0] + (x.id || x.name) + J[1]; if (x.name != null) return C[0] + (cartas.push(x) - 1) + C[1]; return '';
 }
 /* devuelve { q: de quién es, t: la frase, c: las cartas que nombra, tipo } o null si no hay nada que contar */
-export function traducir(msg, nombres) {
-  const P = `${J[0]}(\\w)${J[1]}`, K = `${C[0]}(\\d+)${C[1]}`, cartas = [], s = plano(msg.message ?? msg, cartas).trim(), nom = i => { const c = cartas[+i]; return FICHA[c.internalName] || FICHA[String(c.name).toLowerCase()] || c.name; };
+export function traducir(msg, nombres, tapadas) {
+  const P = `${J[0]}(\\w)${J[1]}`, K = `${C[0]}(\\d+)${C[1]}`, cartas = [], s = plano(msg.message ?? msg, cartas).trim(), nom = i => { const c = cartas[+i]; return tapadas?.has(c.uuid) ? 'una carta' : FICHA[c.internalName] || FICHA[String(c.name).toLowerCase()] || c.name; };
   const T = x => { x = x.trim(); if (x === 'their base') return 'su propia base'; const una = y => y.trim().replace(new RegExp(`^(?:${J[0]}(\\w)${J[1]}'s )?base$`), (_, l) => l ? `la base de ${nombres[l]}` : 'la base').replace(/^their base$/, 'su propia base').replace(/^an? (friendly |enemy )?units?$/, (_, a) => `una unidad${a ? (a[0] === 'f' ? ' propia' : ' rival') : ''}`).replace(new RegExp(`${J[0]}(\\w)${J[1]}'s ${C[0]}`, 'g'), C[0]).replace(new RegExp(`${C[0]}(\\d+)${C[1]}`, 'g'), (_, i) => nom(i)).replace(new RegExp(`${J[0]}(\\w)${J[1]}`, 'g'), (_, l) => nombres[l]); return unirY(x.split(/,? and |, /).map(una)); };
   const efectos = t => { if (!t) return []; const l = [], piezas = t.split(/(?:, then|,? and then|, and|,? and) to (?=[a-z])/); for (const p of piezas) { const y = p.replace(/^to /, '').trim(); for (const [r, f] of EFECTOS) { const m = y.match(r); if (m) { const z = f(m, T); if (z && !/[\u27ea\u27eb\u27e8\u27e9]/.test(z)) l.push(z); break; } } } return l; };
   const es = (r, f) => { const m = s.match(new RegExp(r, 's')); return m ? f(m) : null; }, d = (q, t, c = [], tipo = '') => ({ q, t, c: c.filter(i => i != null).map(i => cartas[+i]), tipo });
@@ -262,8 +262,13 @@ export class Cronista {
   }
 }
 const JUGADAS = ['ataca', 'juega', 'usa', 'despliega', 'pasa', 'iniciativa'];
-/* una jugada probada, en una frase: «Ataca la base con Yaddle» */
-export function enFrase(mensajes, datos, l) { const n = { a: datos.a.n, b: datos.b.n }, x = juntar(mensajes.map(m => traducir(m, n)).filter(Boolean).map(y => ({ ...y, nombres: [n.a, n.b] }))).find(y => y.q === l && JUGADAS.includes(y.tipo)); return x ? mayus(frase(x)) : ''; }
+/* una jugada probada, en una frase: «Ataca la base con Yaddle».
+   tapadas: las cartas que no puede ver quien la va a leer. La IA las imagina para probar la jugada, así que no se nombran, y lo que depende de cuál salga arriba de un mazo no se promete */
+export function enFrase(mensajes, datos, l, tapadas) {
+  const n = { a: datos.a.n, b: datos.b.n }, x = juntar(mensajes.map(m => traducir(m, n, tapadas)).filter(Boolean).map(y => ({ ...y, nombres: [n.a, n.b] }))).find(y => y.q === l && JUGADAS.includes(y.tipo)); if (!x) return ''; if (!tapadas) return mayus(frase(x));
+  const i = x.ef ? x.ef.findIndex(e => /^descarta una carta (?:de su mazo$|del mazo de )/.test(e)) : -1; if (i >= 0) x.ef = [...x.ef.slice(0, i), x.ef[i].replace('una carta', 'la de arriba')];
+  return mayus(frase(x).replace(/(mira la mano del rival): una carta(?:(?:, | y )una carta)*/g, '$1').replace(/una carta(?:(?:, | y )una carta)+/g, s => `${s.match(/una carta/g).length} cartas`));
+}
 /* corre la partida de nuevo, entera, y devuelve sus pasos */
 export async function repetir(motor, datos, dec) {
   const c = new Cronista(datos), p = await Partida.abrir(motor, datos, dec, c.antes); c.cierra(p); const fin = p.foto(); return { p, cartas: c.cartas, pasos: c.pasos, fin: { gana: p.gana, manos: p.mano, bases: [Math.max(0, fin.a.base), Math.max(0, fin.b.base)] } };

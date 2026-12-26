@@ -83,22 +83,26 @@ function estado(desde = J.vistos || 0) {
 function fila(l, r) { if (r.tipo === 'accion' && r.v > 0 && r.v < 1) { const c = J.cab[l]; J.filas.push([l, c.lec.mesa(J.p, l, new Set(J.p.jugador(l).hand.map(x => x.uuid))), r.v, J.p.dec.length]); } }
 function aconseja(l, ms = 1500) {
   const q = J.p.pregunta(l); if (!q) return { l: [] }; const r = J.cab[l].pensar(l, { hondo: 2, tope: 14, ancho: 4, ms, cuenta: true }); if (!r) return { l: [] }; J.idea = { n: J.p.dec.length, l, r, t: q.tipo };
-  const m = J.p.mano; return { tipo: q.tipo, v: creible(r.v, m), l: (r.r || []).slice(0, 4).map(x => ({ o: x.t || '', t: (q.tipo === 'accion' ? contada(l, x) : '') || decir(l, x.hechas, q) || x.t, v: creible(x.v, m), resp: x.resp ? enFrase(x.resp.msg || [], J.datos, otro(l)) : '' })), hace: r.dec ? HACE[q.tipo]?.(r, decir(l, r.dec, q)) || (decir(l, r.dec, q) && `Yo elegiría ${decir(l, r.dec, q)}.`) : '' };
+  const m = J.p.mano, tapa = tapadas(l, q); return { tipo: q.tipo, v: creible(r.v, m), l: (r.r || []).slice(0, 4).map(x => ({ o: x.t || '', t: (q.tipo === 'accion' ? contada(l, x, tapa) : '') || decir(l, x.hechas, q, tapa) || x.t, v: creible(x.v, m), resp: x.resp ? enFrase(x.resp.msg || [], J.datos, otro(l), tapa) : '' })), hace: r.dec ? HACE[q.tipo]?.(r, decir(l, r.dec, q, tapa)) || (decir(l, r.dec, q, tapa) && `Yo elegiría ${decir(l, r.dec, q, tapa)}.`) : '' };
 }
 const HACE = { mulligan: r => r.cambia ? 'Yo cambiaría la mano entera.' : 'Yo me quedaría con esta mano.', initiative: () => 'Yo arrancaría con la iniciativa.', recurso: (r, t) => t ? `Yo pondría de recurso: ${t}.` : 'Yo no pondría ningún recurso en esta mano.' };
-const contada = (l, x) => enFrase(x.msg || [], J.datos, l) || x.t || '';
+const contada = (l, x, tapa) => enFrase(x.msg || [], J.datos, l, tapa) || x.t || '';
+/* las cartas que esa persona no ve cuando elige: su mazo, y la mano y el mazo del rival. Las que la pregunta le muestra sí las ve */
+const tapadas = (l, q) => { const yo = J.p.jugador(l), el = J.p.jugador(otro(l)), s = new Set([...yo.drawDeck, ...el.hand, ...el.drawDeck].map(c => c.uuid)); for (const o of q.ops) for (const u of [...(o.uu || []), o.k.at(-1)]) s.delete(u); return s; };
 /* las elecciones de una jugada, en palabras */
-function decir(l, dec, q) { const n = u => { const c = J.p.g.findAnyCardInAnyList(u); return c ? c.isBase?.() ? c.controller?.id === l ? 'tu base' : 'la base' : c.title : ''; }; return dec.filter(x => x[0] === l && !x[3]).map(([, k]) => k[0] === 'c' || k[0] === 'm' ? n(k.at(-1)) : k[0] === 'r' ? k[1].map(([u, x]) => `${x} a ${n(u)}`).join(' y ') || 'no repartir nada' : k[0] === 't' || k[0] === 'n' ? String(k[1]) : q?.ops.find(o => String(o.k) === String(k) && !o.fin)?.t || '').filter(Boolean).join(', '); }
+function decir(l, dec, q, tapa) { const n = u => { const c = !tapa?.has(u) && J.p.g.findAnyCardInAnyList(u); return c ? c.isBase?.() ? c.controller?.id === l ? 'tu base' : 'la base' : c.title : ''; }; return dec.filter(x => x[0] === l && !x[3]).map(([, k]) => k[0] === 'c' || k[0] === 'm' ? n(k.at(-1)) : k[0] === 'r' ? k[1].map(([u, x]) => `${x} a ${n(u)}`).join(' y ') || 'no repartir nada' : k[0] === 't' || k[0] === 'n' ? String(k[1]) : q?.ops.find(o => String(o.k) === String(k) && !o.fin)?.t || '').filter(Boolean).join(', '); }
 /* para el repaso del final. Acá se guarda qué haría la IA en ese momento. Lo que hizo la persona se sabe entero recién cuando contestó todo lo que la carta le preguntó */
 function anotar(l, q) {
-  if (q.tipo !== 'accion') return; J.anota = null; let i = J.idea; if (!i || i.n !== J.p.dec.length || i.l !== l) { aconseja(l, 500); i = J.idea; } if (i?.n !== J.p.dec.length) return; const r = i.r, sabe = new Set(J.p.jugador(l).hand.map(x => x.uuid)); if (r.v > 0 && r.v < 1) J.filas.push([l, J.cab[l].lec.mesa(J.p, l, sabe), r.v, J.p.dec.length]); J.anota = { l, n: J.p.dec.length, m: J.p.mano, r, sabe };
+  if (q.tipo !== 'accion') return; J.anota = null; let i = J.idea; if (!i || i.n !== J.p.dec.length || i.l !== l) { aconseja(l, 500); i = J.idea; } if (i?.n !== J.p.dec.length) return; const r = i.r, sabe = new Set(J.p.jugador(l).hand.map(x => x.uuid)); if (r.v > 0 && r.v < 1) J.filas.push([l, J.cab[l].lec.mesa(J.p, l, sabe), r.v, J.p.dec.length]); J.anota = { l, n: J.p.dec.length, m: J.p.mano, r, sabe, tapa: tapadas(l, q), dicho: J.p.g.gameChat.messages.length };
 }
 /* y acá se compara: si hizo una de las jugadas que miró la IA, ya se sabe cuánto valía. Si eligió otra cosa en el camino, como otro blanco, se mira cómo quedó la mesa */
 function comparar() {
-  const a = J?.anota, p = J?.p; if (!a || LADOS.some(l => ![undefined, 'accion', 'recurso'].includes(p.pregunta(l)?.tipo))) return; J.anota = null; const { l, n, m, r, sabe } = a, y = r.r?.[0]; if (!y) return;
+  const a = J?.anota, p = J?.p; if (!a || LADOS.some(l => ![undefined, 'accion', 'recurso'].includes(p.pregunta(l)?.tipo))) return; J.anota = null; const { l, n, m, r, sabe, tapa, dicho } = a, y = r.r?.[0]; if (!y) return;
   const real = p.dec.slice(n), x = r.r.find(x => x.hechas.length === real.length && x.hechas.every(([z, k], i) => z === real[i][0] && String(k) === String(real[i][1]))); if (x === y) return;
-  const de = creible(r.v, m), baja = de - creible(x ? x.v : J.cab[l].comoQuedo(l, sabe, m), m); if (!(baja > 0.015)) return; let hizo = J.cron.pasos.find(x => x.k === n && x.q === l)?.t || (x ? contada(l, x) : ''), mejor = contada(l, y);
-  if (hizo === mejor) { const con = (t, dec) => { const e = decir(l, dec.slice(1)); return e ? `${t}, eligiendo ${e}` : t; }; hizo = con(hizo, real); mejor = con(mejor, y.hechas); }
+  /* si lo único distinto son las cartas que salieron del mazo, no hay nada para marcar: eso fue suerte */
+  const mejor0 = contada(l, y, tapa); if (enFrase(p.g.gameChat.messages.slice(dicho), J.datos, l, tapa) === mejor0 && decir(l, real.slice(1), null, tapa) === decir(l, y.hechas.slice(1), null, tapa)) return;
+  const de = creible(r.v, m), baja = de - creible(x ? x.v : J.cab[l].comoQuedo(l, sabe, m), m); if (!(baja > 0.015)) return; let hizo = J.cron.pasos.find(x => x.k === n && x.q === l)?.t || (x ? contada(l, x, tapa) : ''), mejor = mejor0;
+  if (hizo === mejor) { const con = (t, dec, ...z) => { const e = decir(l, dec.slice(1), null, ...z); return e ? `${t}, eligiendo ${e}` : t; }; hizo = con(hizo, real); mejor = con(mejor, y.hechas, tapa); }
   if (hizo && hizo !== mejor) J.repaso.push({ n, m, hizo, mejor, baja: Math.round(baja * 100), de: Math.round(de * 100) });
 }
 
