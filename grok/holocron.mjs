@@ -98,13 +98,15 @@ const MODULOS = ['cartas-base', 'rasgos', 'meta', 'partidas', 'nucleo', 'memoria
 async function modulos() {
   const sitio = OP.sitio || C.sitio || SITIO; if (!/^https?:/.test(sitio)) return path.join(sitio, 'js');
   const dir = en('app', 'js'), marca = en('app', 'version.txt'); let [ver, visto] = ['', 0]; try { [ver, visto] = fs.readFileSync(marca, 'utf8').split('|'); } catch { }
-  if (!ver || Date.now() - visto > 3 * 36e5 || ORDEN === 'actualizar') {
+  /* esta herramienta puede necesitar módulos que la anterior no conocía: si falta alguno se baja, aunque la versión sea la misma */
+  const faltan = () => MODULOS.filter(m => !fs.existsSync(path.join(dir, m + '.js')));
+  if (!ver || faltan().length || Date.now() - visto > 3 * 36e5 || ORDEN === 'actualizar') {
     try {
       const v = ((await bajarTexto(`${sitio}sw.js?${Date.now()}`)).match(/CAJA = '([^']+)'/) || [])[1]; if (!v) throw new Corte('El sitio no dice qué versión tiene');
-      if (v !== ver) for (const m of MODULOS) escribirArchivo(path.join(dir, m + '.js'), await bajarTexto(`${sitio}js/${m}.js?${v}`));
+      for (const m of v !== ver ? MODULOS : faltan()) escribirArchivo(path.join(dir, m + '.js'), await bajarTexto(`${sitio}js/${m}.js?${v}`));
       if (v !== ver && ver) di('La app cambió de versión. Corré «actualizar» para renovar también esta herramienta y el contrato.\n');
       escribirArchivo(marca, `${v}|${Date.now()}`);
-    } catch (e) { if (!ver) throw new Corte(`No pude bajar la calculadora. ${e.message}`); }
+    } catch (e) { if (!ver || faltan().length) throw new Corte(`No pude bajar la calculadora. ${e.message}`); }
   }
   return dir;
 }
