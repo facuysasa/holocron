@@ -17,8 +17,9 @@ function preparado(id) {
   const h = hojaDe(id), p = practicaDe(id), c = combosDojo(id), n = x => objeto(x) ? Object.keys(x).length : lista_(x).length; if (!h) return { hay: false, combos: c.length, n: p.n, g: p.g, f: p.f || '' };
   return { hay: true, base: !objeto(doc('hoja/' + id)) || !!h.primera, inicial: n(h.inicial), manos: n(h.curva), guarda: n(h.guardar) + n(h.desde), clave: n(h.clave), contra: n(h.contra), combos: c.length, n: p.n, g: p.g, f: [texto(h.f, 30), p.f || ''].sort().at(-1), hf: texto(h.f, 30), cambio: texto(h.cambio, 400), plan: texto(h.plan, 600), de: texto(h.de, 40), fuente: texto(h.fuente, 300) };
 }
-/* suma lo que dejaron las partidas: a cada mazo, si ganó, contra quién y cuánto se movió el valor de sus cartas. Lo viejo se va olvidando de a poco, así una racha rara no queda para siempre */
-const OLVIDA = .98, TOPE_CARTA = .4;
+/* suma lo que dejaron las partidas: a cada mazo, si ganó, contra quién y cuánto se movió el valor de sus cartas. Lo viejo se va olvidando de a poco, así una racha rara no queda para siempre.
+   Con todo lo que haya jugado, a una carta no la mueve más que un punto de la hoja: la hoja la escribe el agente, y manda */
+const OLVIDA = .98, TOPE_CARTA = .15;
 function sumarPractica(datos, partidas) {
   for (const l of ['a', 'b']) {
     const id = datos[l].id, r = datos[otroLado(l)].id; if (!mazo(id)) continue; const p = practicaDe(id), d = { ...objeto(p.d) ? p.d : {} }, contra = { ...objeto(p.contra) ? p.contra : {} }, c = contra[r] || [0, 0]; let n = 0, g = 0;
