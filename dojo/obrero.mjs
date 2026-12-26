@@ -22,12 +22,12 @@ const PEDIDOS = {
     J = { yo, datos, p, cron, cab, juega, nivel: NIVEL[nivel] ? nivel : 'normal', hojas, S, filas, repaso, acciones, pausa: false }; cron.alDia(p); return estado();
   },
   /* lo que eligió la persona: una respuesta del motor */
-  async elegir({ l, k }) { const q = J.p.pregunta(l); if (!q) return estado(); anotar(l, q, k); await uno(l, k); return estado(); },
+  async elegir({ l, k }) { const q = J.p.pregunta(l); if (!q) return estado(); anotar(l, q); await uno(l, k); comparar(); return estado(); },
   /* juega la IA hasta que le toque a una persona, se termine o la frenen */
   async seguir({ espera: ms = 0, uno: solo = false }) {
     const yo = J.yo; J.pausa = false; let n = 0;
     while (J && J.yo === yo && !J.pausa && !J.p.termino) {
-      const l = LADOS.find(x => J.juega[x] === 'ia' && J.p.pregunta(x)); if (!l) break; const t = performance.now(), antes = J.cron.pasos.length, esAccion = J.p.pregunta(l).tipo === 'accion', n0 = J.p.dec.length; let r;
+      comparar();       const l = LADOS.find(x => J.juega[x] === 'ia' && J.p.pregunta(x)); if (!l) break; const t = performance.now(), antes = J.cron.pasos.length, esAccion = J.p.pregunta(l).tipo === 'accion', n0 = J.p.dec.length; let r;
       try { r = mover(J.p, J.cab[l], l, NIVEL[J.nivel], J.cron.antes); await juntas(); } catch { r = await otraCosa(l, n0); if (turno !== yo) return { viejo: true }; } fila(l, r);
       J.cron.alDia(J.p); if (J.cron.pasos.length > antes || J.p.termino) { postMessage({ que: 'paso', yo, v: r.v, l, ...estado(antes) }); n++; const falta = ms - (performance.now() - t); await espera(solo ? 0 : Math.max(0, esAccion ? falta : falta / 2)); if (solo) break; } else await espera(0);
     }
@@ -43,7 +43,7 @@ const PEDIDOS = {
   },
   nivel({ nivel }) { if (NIVEL[nivel]) J.nivel = nivel; return {}; },
   /* la partida entera, para guardarla: pasos con la mesa, números y lo que aprendió cada mazo */
-  async cierre() { const { p, cron, filas, repaso } = J; cron.cierra(p); const r = { cartas: cron.cartas, pasos: cron.pasos }; return { fin: { gana: p.gana, manos: p.mano, bases: LADOS.map(l => Math.max(0, p.jugador(l).base.remainingHp)) }, ...r, numeros: enNumeros(r), aprendio: conCodigo(p, repasar(filas, p.gana, P, J.S)), repaso: repaso.sort((a, b) => b.baja - a.baja).slice(0, 8), dec: p.dec }; },
+  async cierre() { const { p, cron, filas, repaso } = J; cron.cierra(p); comparar(); const r = { cartas: cron.cartas, pasos: cron.pasos }; return { fin: { gana: p.gana, manos: p.mano, bases: LADOS.map(l => Math.max(0, p.jugador(l).base.remainingHp)) }, ...r, numeros: enNumeros(r), aprendio: conCodigo(p, repasar(filas, p.gana, P, J.S)), repaso: repaso.sort((a, b) => b.baja - a.baja).slice(0, 8), dec: p.dec }; },
   /* muchas partidas rápidas entre dos mazos, para saber quién gana más. Manda cada resultado apenas lo tiene */
   async simular({ datos, hojas, n = 10, desde = 0 }) {
     const yo = ++turno; J = null; let hechas = 0;
@@ -83,16 +83,23 @@ function estado(desde = J.vistos || 0) {
 function fila(l, r) { if (r.tipo === 'accion' && r.v > 0 && r.v < 1) { const c = J.cab[l]; J.filas.push([l, c.lec.mesa(J.p, l, new Set(J.p.jugador(l).hand.map(x => x.uuid))), r.v, J.p.dec.length]); } }
 function aconseja(l, ms = 1500) {
   const q = J.p.pregunta(l); if (!q) return { l: [] }; const r = J.cab[l].pensar(l, { hondo: 2, tope: 14, ancho: 4, ms, cuenta: true }); if (!r) return { l: [] }; J.idea = { n: J.p.dec.length, l, r, t: q.tipo };
-  return { tipo: q.tipo, v: creible(r.v), l: (r.r || []).slice(0, 4).map(x => ({ o: x.t || '', t: (q.tipo === 'accion' ? contada(l, x) : '') || decir(l, x.hechas, q) || x.t, v: creible(x.v), resp: x.resp ? enFrase(x.resp.msg || [], J.datos, otro(l)) : '' })), hace: r.dec ? HACE[q.tipo]?.(r, decir(l, r.dec, q)) || (decir(l, r.dec, q) && `Yo elegiría ${decir(l, r.dec, q)}.`) : '' };
+  const m = J.p.mano; return { tipo: q.tipo, v: creible(r.v, m), l: (r.r || []).slice(0, 4).map(x => ({ o: x.t || '', t: (q.tipo === 'accion' ? contada(l, x) : '') || decir(l, x.hechas, q) || x.t, v: creible(x.v, m), resp: x.resp ? enFrase(x.resp.msg || [], J.datos, otro(l)) : '' })), hace: r.dec ? HACE[q.tipo]?.(r, decir(l, r.dec, q)) || (decir(l, r.dec, q) && `Yo elegiría ${decir(l, r.dec, q)}.`) : '' };
 }
 const HACE = { mulligan: r => r.cambia ? 'Yo cambiaría la mano entera.' : 'Yo me quedaría con esta mano.', initiative: () => 'Yo arrancaría con la iniciativa.', recurso: (r, t) => t ? `Yo pondría de recurso: ${t}.` : 'Yo no pondría ningún recurso en esta mano.' };
 const contada = (l, x) => enFrase(x.msg || [], J.datos, l) || x.t || '';
 /* las elecciones de una jugada, en palabras */
-function decir(l, dec, q) { const n = u => { const c = J.p.g.findAnyCardInAnyList(u); return c ? c.isBase?.() ? c.controller?.id === l ? 'tu base' : 'la base' : c.title : ''; }; return dec.filter(x => x[0] === l && !x[3]).map(([, k]) => k[0] === 'c' || k[0] === 'm' ? n(k.at(-1)) : k[0] === 'r' ? k[1].map(([u, x]) => `${x} a ${n(u)}`).join(' y ') : k[0] === 't' || k[0] === 'n' ? String(k[1]) : q?.ops.find(o => String(o.k) === String(k) && !o.fin)?.t || '').filter(Boolean).join(', '); }
-/* compara lo que hizo la persona con lo que haría la IA, para el repaso del final */
-function anotar(l, q, k) {
-  if (q.tipo !== 'accion') return; let i = J.idea; if (!i || i.n !== J.p.dec.length || i.l !== l) { aconseja(l, 500); i = J.idea; } if (i?.n !== J.p.dec.length) return; const r = i.r, o = q.ops.find(o => String(o.k) === String(k) || o.uu?.includes(k[1])), x = r.r?.find(x => x.t === o?.t); if (r.v > 0 && r.v < 1) J.filas.push([l, J.cab[l].lec.mesa(J.p, l, new Set(J.p.jugador(l).hand.map(x => x.uuid))), r.v, J.p.dec.length]);
-  const m = J.p.mano, de = creible(r.v), baja = x && de - creible(x.v); if (x && r.r[0] !== x && baja > 0.015) J.repaso.push({ n: J.p.dec.length, m, hizo: contada(l, x), mejor: contada(l, r.r[0]), baja: Math.round(baja * 100), de: Math.round(de * 100) });
+function decir(l, dec, q) { const n = u => { const c = J.p.g.findAnyCardInAnyList(u); return c ? c.isBase?.() ? c.controller?.id === l ? 'tu base' : 'la base' : c.title : ''; }; return dec.filter(x => x[0] === l && !x[3]).map(([, k]) => k[0] === 'c' || k[0] === 'm' ? n(k.at(-1)) : k[0] === 'r' ? k[1].map(([u, x]) => `${x} a ${n(u)}`).join(' y ') || 'no repartir nada' : k[0] === 't' || k[0] === 'n' ? String(k[1]) : q?.ops.find(o => String(o.k) === String(k) && !o.fin)?.t || '').filter(Boolean).join(', '); }
+/* para el repaso del final. Acá se guarda qué haría la IA en ese momento. Lo que hizo la persona se sabe entero recién cuando contestó todo lo que la carta le preguntó */
+function anotar(l, q) {
+  if (q.tipo !== 'accion') return; J.anota = null; let i = J.idea; if (!i || i.n !== J.p.dec.length || i.l !== l) { aconseja(l, 500); i = J.idea; } if (i?.n !== J.p.dec.length) return; const r = i.r, sabe = new Set(J.p.jugador(l).hand.map(x => x.uuid)); if (r.v > 0 && r.v < 1) J.filas.push([l, J.cab[l].lec.mesa(J.p, l, sabe), r.v, J.p.dec.length]); J.anota = { l, n: J.p.dec.length, m: J.p.mano, r, sabe };
+}
+/* y acá se compara: si hizo una de las jugadas que miró la IA, ya se sabe cuánto valía. Si eligió otra cosa en el camino, como otro blanco, se mira cómo quedó la mesa */
+function comparar() {
+  const a = J?.anota, p = J?.p; if (!a || LADOS.some(l => ![undefined, 'accion', 'recurso'].includes(p.pregunta(l)?.tipo))) return; J.anota = null; const { l, n, m, r, sabe } = a, y = r.r?.[0]; if (!y) return;
+  const real = p.dec.slice(n), x = r.r.find(x => x.hechas.length === real.length && x.hechas.every(([z, k], i) => z === real[i][0] && String(k) === String(real[i][1]))); if (x === y) return;
+  const de = creible(r.v, m), baja = de - creible(x ? x.v : J.cab[l].comoQuedo(l, sabe, m), m); if (!(baja > 0.015)) return; let hizo = J.cron.pasos.find(x => x.k === n && x.q === l)?.t || (x ? contada(l, x) : ''), mejor = contada(l, y);
+  if (hizo === mejor) { const con = (t, dec) => { const e = decir(l, dec.slice(1)); return e ? `${t}, eligiendo ${e}` : t; }; hizo = con(hizo, real); mejor = con(mejor, y.hechas); }
+  if (hizo && hizo !== mejor) J.repaso.push({ n, m, hizo, mejor, baja: Math.round(baja * 100), de: Math.round(de * 100) });
 }
 
 /* los pedidos van de a uno, salvo los que frenan */
