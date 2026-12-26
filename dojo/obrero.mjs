@@ -5,8 +5,8 @@ import { creible, Cabeza, mover, saberDe, repasar, conCodigo, conBase, deSerie }
 
 let motor = null, P = {}, J = null, turno = 0;
 const espera = ms => new Promise(r => setTimeout(r, ms));
-/* cuánto piensa cada nivel: qué tan hondo mira, a cuántas jugadas y cuánto tiempo tiene */
-const NIVEL = { rapida: { hondo: 0, tope: 10, ms: 1200 }, normal: { hondo: 2, tope: 14, ancho: 5, ms: 4000 }, fuerte: { hondo: 2, tope: 24, ancho: 8, ms: 9000 } };
+/* cuánto piensa cada nivel: qué tan hondo mira, a cuántas jugadas y cuánto tiempo tiene. Se probaron tres formas de pensar más, y entre todas ganaron 99 de 196 partidas contra el normal: por eso no hay uno más alto */
+const NIVEL = { rapida: { hondo: 0, tope: 10, ms: 1200 }, normal: { hondo: 2, tope: 14, ancho: 5, ms: 4000 } };
 
 const PEDIDOS = {
   /* el motor, los datos de las cartas y lo que la IA aprendió */
@@ -85,12 +85,12 @@ function aconseja(l, ms = 1500) {
   const q = J.p.pregunta(l); if (!q) return { l: [] }; const r = J.cab[l].pensar(l, { hondo: 2, tope: 14, ancho: 4, ms, cuenta: true }); if (!r) return { l: [] }; J.idea = { n: J.p.dec.length, l, r, t: q.tipo };
   const m = J.p.mano, tapa = tapadas(l, q); return { tipo: q.tipo, v: creible(r.v, m), l: (r.r || []).slice(0, 4).map(x => ({ o: x.t || '', t: (q.tipo === 'accion' ? contada(l, x, tapa) : '') || decir(l, x.hechas, q, tapa) || x.t, v: creible(x.v, m), resp: x.resp ? enFrase(x.resp.msg || [], J.datos, otro(l), tapa) : '' })), hace: r.dec ? HACE[q.tipo]?.(r, decir(l, r.dec, q, tapa)) || (decir(l, r.dec, q, tapa) && `Yo elegiría ${decir(l, r.dec, q, tapa)}.`) : '' };
 }
-const HACE = { mulligan: r => r.cambia ? 'Yo cambiaría la mano entera.' : 'Yo me quedaría con esta mano.', initiative: () => 'Yo arrancaría con la iniciativa.', recurso: (r, t) => t ? `Yo pondría de recurso: ${t}.` : 'Yo no pondría ningún recurso en esta mano.' };
+const NADA = 'no repartir nada', HACE = { reparto: (r, t) => !t ? '' : t === NADA ? 'Yo no repartiría nada.' : `Yo repartiría ${t}.`, mulligan: r => r.cambia ? 'Yo cambiaría la mano entera.' : 'Yo me quedaría con esta mano.', initiative: () => 'Yo arrancaría con la iniciativa.', recurso: (r, t) => t ? `Yo pondría de recurso: ${t}.` : 'Yo no pondría ningún recurso en esta mano.' };
 const contada = (l, x, tapa) => enFrase(x.msg || [], J.datos, l, tapa) || x.t || '';
 /* las cartas que esa persona no ve cuando elige: su mazo, y la mano y el mazo del rival. Las que la pregunta le muestra sí las ve */
 const tapadas = (l, q) => { const yo = J.p.jugador(l), el = J.p.jugador(otro(l)), s = new Set([...yo.drawDeck, ...el.hand, ...el.drawDeck].map(c => c.uuid)); for (const o of q.ops) for (const u of [...(o.uu || []), o.k.at(-1)]) s.delete(u); return s; };
 /* las elecciones de una jugada, en palabras */
-function decir(l, dec, q, tapa) { const n = u => { const c = !tapa?.has(u) && J.p.g.findAnyCardInAnyList(u); return c ? c.isBase?.() ? c.controller?.id === l ? 'tu base' : 'la base' : c.title : ''; }; return dec.filter(x => x[0] === l && !x[3]).map(([, k]) => k[0] === 'c' || k[0] === 'm' ? n(k.at(-1)) : k[0] === 'r' ? k[1].map(([u, x]) => `${x} a ${n(u)}`).join(' y ') || 'no repartir nada' : k[0] === 't' || k[0] === 'n' ? String(k[1]) : q?.ops.find(o => String(o.k) === String(k) && !o.fin)?.t || '').filter(Boolean).join(', '); }
+function decir(l, dec, q, tapa) { const n = u => { const c = !tapa?.has(u) && J.p.g.findAnyCardInAnyList(u); return c ? c.isBase?.() ? c.controller?.id === l ? 'tu base' : 'la base' : c.title : ''; }; return dec.filter(x => x[0] === l && !x[3]).map(([, k]) => k[0] === 'c' || k[0] === 'm' ? n(k.at(-1)) : k[0] === 'r' ? k[1].map(([u, x]) => `${x} a ${n(u)}`).join(' y ') || NADA : k[0] === 't' || k[0] === 'n' ? String(k[1]) : q?.ops.find(o => String(o.k) === String(k) && !o.fin)?.t || '').filter(Boolean).join(', '); }
 /* para el repaso del final. Acá se guarda qué haría la IA en ese momento. Lo que hizo la persona se sabe entero recién cuando contestó todo lo que la carta le preguntó */
 function anotar(l, q) {
   if (q.tipo !== 'accion') return; J.anota = null; let i = J.idea; if (!i || i.n !== J.p.dec.length || i.l !== l) { aconseja(l, 500); i = J.idea; } if (i?.n !== J.p.dec.length) return; const r = i.r, sabe = new Set(J.p.jugador(l).hand.map(x => x.uuid)); if (r.v > 0 && r.v < 1) J.filas.push([l, J.cab[l].lec.mesa(J.p, l, sabe), r.v, J.p.dec.length]); J.anota = { l, n: J.p.dec.length, m: J.p.mano, r, sabe, tapa: tapadas(l, q), dicho: J.p.g.gameChat.messages.length };
@@ -102,7 +102,11 @@ function comparar() {
   /* si lo único distinto son las cartas que salieron del mazo, no hay nada para marcar: eso fue suerte */
   const mejor0 = contada(l, y, tapa); if (enFrase(p.g.gameChat.messages.slice(dicho), J.datos, l, tapa) === mejor0 && decir(l, real.slice(1), null, tapa) === decir(l, y.hechas.slice(1), null, tapa)) return;
   const de = creible(r.v, m), baja = de - creible(x ? x.v : J.cab[l].comoQuedo(l, sabe, m), m); if (!(baja > 0.015)) return; let hizo = J.cron.pasos.find(x => x.k === n && x.q === l)?.t || (x ? contada(l, x, tapa) : ''), mejor = mejor0;
-  if (hizo === mejor) { const con = (t, dec, ...z) => { const e = decir(l, dec.slice(1), null, ...z); return e ? `${t}, eligiendo ${e}` : t; }; hizo = con(hizo, real); mejor = con(mejor, y.hechas, tapa); }
+  /* misma jugada con otras elecciones: se nombra lo que eligió distinto, desde la primera diferencia */
+  if (hizo === mejor) {
+    const partes = (dec, ...z) => dec.slice(1).map(x => [x[1][0], decir(l, [x], null, ...z)]).filter(x => x[1]).map(([k, t]) => [k === 'r' && t !== NADA ? 'repartiendo' : 'eligiendo', t]), a = partes(real), b = partes(y.hechas, tapa); while (a.length && b.length && String(a[0]) === String(b[0])) { a.shift(); b.shift(); }
+    const con = (t, e) => e.length ? `${t}, ${e.map(([v, x], i) => i && e[i - 1][0] === v ? x : `${v} ${x}`).join(', ')}` : t; hizo = con(hizo, a); mejor = con(mejor, b);
+  }
   if (hizo && hizo !== mejor) J.repaso.push({ n, m, hizo, mejor, baja: Math.round(baja * 100), de: Math.round(de * 100) });
 }
 
