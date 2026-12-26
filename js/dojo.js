@@ -101,7 +101,37 @@ const examenDe = x => { const e = doc('examen/' + x.mazo)?.r?.[x.id]; return obj
 const comoVa = x => { const e = examenDe(x), p = objeto(x.prueba) ? x.prueba : null, h = deLaHoja(x); return e?.ok ? 'aprendida' : e?.no ? 'discute' : e && h ? 'falla' : x.de !== 'vos' && !h ? 'propuesta' : p ? p.ok ? 'respeta' : 'falla' : 'anotada'; };
 const COMO_VA = { anotada: 'Anotada', respeta: 'Ya la respeta', aprendida: 'Aprendida', falla: 'Todavía no le sale', discute: 'No está de acuerdo', propuesta: 'Propuesta' };
 /* las reglas de la hoja que salieron de esa lección */
-const deLaHoja = x => lista_(hojaDe(x.mazo)?.reglas).some(r => objeto(r) && [r.de].flat().includes(x.id));
+const deLaHoja = x => lista_(hojaDe(x.mazo)?.reglas).some(r => objeto(r) && saleDe(r).includes(x.id));
+/* de qué lecciones salió una regla. También vale escrito «leccion/…» */
+const saleDe = r => [r?.de].flat().filter(Boolean).map(k => texto(k, 90).replace(/^leccion\//, ''));
+/* una carta tiene un número por cada versión especial, y el motor solo conoce el principal. Lo mismo, con ese en todos lados */
+const conPrincipal = x => typeof x === 'string' ? /^[A-Z0-9]{2,5}:\d{1,4}$/.test(x) ? uno(x) : x : Array.isArray(x) ? x.map(conPrincipal) : objeto(x) ? Object.fromEntries(Object.entries(x).map(([k, y]) => [conPrincipal(k), conPrincipal(y)])) : x;
+/* todo lo que lleva un mazo, con su líder y su base */
+const llevaMazo = id => { const m = mazo(id); return m?.m ? [m.l, m.b, ...[m.m, m.s].flatMap(l => leerLista(l || '').map(([, c]) => c))].filter(Boolean).map(uno) : []; };
+/* qué cartas puede nombrar cada parte de una regla: las del mazo, y en el blanco y enfrente también las de esos rivales. null: falta alguna lista, y no se sabe */
+function puedeNombrar(id, r, parte, lleva = llevaMazo) {
+  const suyas = ['a', 'enfrente'].includes(parte), yo = parte === 'enfrente' ? [] : lleva(id), ellos = suyas ? [r.contra].flat().filter(Boolean).map(k => lleva(k)) : [];
+  return parte !== 'enfrente' && !yo.length || suyas && (!ellos.length || ellos.some(l => !l.length)) ? null : [...yo, ...ellos.flat()];
+}
+const NOMBRAN = ['con', 'a', 'hay', 'falta', 'enfrente'];
+/* Las reglas, con las cartas que de verdad se cruzan en esa mesa. Hay cartas distintas con el mismo nombre, y si la regla nombra la otra la IA no la cumple nunca. Vale la de la lección de donde salió; si no, la única con ese nombre que se puede cruzar */
+function reglasSanas(id, l) {
+  const listas = new Map(), lleva = k => { if (!listas.has(k)) listas.set(k, llevaMazo(k)); return listas.get(k); }, nom = c => carta(c)?.n, van = (r, p) => [r[p]].flat().filter(Boolean).map(c => uno(texto(c, 20)));
+  const pide = (r, p) => p !== 'con' && p !== 'a' ? [] : saleDe(r).map(k => doc('leccion/' + k)).filter(x => objeto(x) && x.mazo === id).flatMap(x => [x.mejor, x.fue]).filter(j => objeto(j) && j.haz === r.haz).flatMap(j => p === 'con' ? j.con || [] : lista_(j.a).map(a => texto(a, 40).split(' ').at(-1))).filter(c => carta(c)).map(uno);
+  return l.map(r => {
+    if (!objeto(r)) return r; const n = {};
+    for (const p of NOMBRAN) {
+      const v = van(r, p); if (!v.some(c => carta(c))) continue; const E = pide(r, p), P = puedeNombrar(id, r, p, lleva);
+      /* si esa carta ya está en esta regla, o en otra de la misma lección, la distinta es a propósito */
+      const ya = v.some(c => E.includes(c)) || l.some(y => objeto(y) && y !== r && y.haz === r.haz && saleDe(y).some(k => saleDe(r).includes(k)) && van(y, p).some(c => E.includes(c)));
+      const x = v.map(c => { const e = !ya && carta(c) && E.find(y => nom(y) === nom(c)); if (e || !carta(c) || !P || P.includes(c)) return e || c; const m = [...new Set(P.filter(y => nom(y) === nom(c)))]; return m.length === 1 ? m[0] : c; });
+      if (x.some((c, i) => c !== [r[p]].flat().filter(Boolean)[i])) n[p] = Array.isArray(r[p]) ? [...new Set(x)] : x[0];
+    }
+    return Object.keys(n).length ? { ...r, ...n } : r;
+  });
+}
+/* las cartas de una regla que nunca se van a cruzar ahí: así como está, la IA no la cumple. Dice cada una y en qué mazos tendría que estar */
+const noSeCruzan = (id, r) => NOMBRAN.flatMap(p => { const P = puedeNombrar(id, r, p), en = [...(p === 'enfrente' ? [] : [id]), ...(p === 'a' || p === 'enfrente' ? [r.contra].flat().filter(Boolean) : [])]; return P ? [r[p]].flat().filter(c => c && carta(c) && !P.includes(uno(c))).map(c => [c, en]) : []; });
 /* cuántas unidades hay de cada lado y cómo están las bases, desde un lado */
 const cuentaMesa = (ver, l) => { const o = l === 'a' ? 'b' : 'a', u = x => x.tierra.length + x.espacio.length; return { mias: u(ver[l]), suyas: u(ver[o]), mibase: ver[l].base, subase: ver[o].base }; };
 /* una lección dicha como regla: preferir la jugada buena y evitar la otra, contra ese rival y alrededor de esa mano. Vale desde que la escribís, y hasta que su agente la piense y ponga en la hoja una mejor.
@@ -112,7 +142,7 @@ function reglasDeLeccion(x) {
   const f = entre(1, nro(x.fuerza, x.v === 'bien' ? 2 : 3), 6); return x.v === 'bien' ? una(x.fue, f) : [...una(x.mejor, f, x.fue), ...una(x.fue, -f, x.mejor)];
 }
 /* todo lo que la IA respeta con ese mazo: las reglas de su hoja y tus lecciones que la hoja todavía no recogió. Las que propone un agente esperan a que el de ese mazo las apruebe */
-const reglasDojo = id => { const h = lista_(hojaDe(id)?.reglas).filter(objeto), ya = new Set(h.flatMap(r => [r.de].flat())); return [...h, ...lecciones(id).filter(x => x.de === 'vos' && !ya.has(x.id)).slice(0, 40).flatMap(reglasDeLeccion)]; };
+const reglasDojo = id => { const h = reglasSanas(id, lista_(hojaDe(id)?.reglas).filter(objeto)), ya = new Set(h.flatMap(saleDe)); return [...h, ...lecciones(id).filter(x => x.de === 'vos' && !ya.has(x.id)).slice(0, 40).flatMap(reglasDeLeccion)]; };
 
 /* una regla, como la diría una persona: «Contra Mace azul, en la mano 4, prefiere atacar la base con Yaddle» */
 const BLANCO = { base: 'la base', mibase: 'su propia base', unidad: 'una unidad', lider: 'al líder', propia: 'una unidad propia', rival: 'una unidad del rival', chica: 'una unidad chica', grande: 'una unidad grande', centinela: 'al Centinela' };
