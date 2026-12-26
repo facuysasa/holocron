@@ -164,12 +164,14 @@ function juntar(l) {
 }
 
 /* ---------- una partida ---------- */
+/* El motor anota cada carta por su número. Cuando la IA prueba una jugada y vuelve atrás, una ficha nueva puede recibir el número de otra que ya no existe, y la confundía: un espía pasaba por un escudo. Si el número es el mismo pero la carta no, la anota de nuevo */
+function sinConfundir(r) { const era = r.getIdentity.bind(r); r.getIdentity = c => { const x = era(c); if (x.getCardForEngine() === c) return x; r.interned.delete(x.key); return era(c); }; }
 const COMO = 'Va así: "Gungi=2" "base=1".', reloj = { setTimeout: () => ({ cancel() {} }), setInterval: () => ({ cancel() {} }), now: () => Date.now(), currentDate: () => new Date() };
 export class Partida {
   constructor(motor, { semilla, a, b }) {
     const { M, G } = motor; Object.assign(this, { motor, semilla: String(semilla), mazos: { a, b }, nombres: { a: a.n, b: b.n }, dec: [], roto: null }); const yo = this;
     this.g = new M.Game({ name: 'dojo', id: 'dojo', owner: 'a', saveGameId: 'dojo', players: LADOS.map(x => M.Settings.getUserWithDefaultsSet({ id: x, username: x })), cardDataGetter: G, pushUpdate: () => true, scheduler: reloj, useActionTimer: false, undoMode: M.UndoMode.Free }, { router: { gameWon() {}, handleGameEnd() {}, handleUndoGameEnd() {}, handleError(g, e) { yo.roto = e; throw e; } } });
-    this.g.setRandomSeed(this.semilla); this.codigos = new Map(); for (const l of LADOS) for (const c of [this.mazos[l].l, this.mazos[l].b, ...renglones(this.mazos[l].m).concat(renglones(this.mazos[l].s)).map(x => x[1])]) this.codigos.set(motor.idDe(c), c);
+    sinConfundir(this.g.lkiRegistry); this.g.setRandomSeed(this.semilla); this.codigos = new Map(); for (const l of LADOS) for (const c of [this.mazos[l].l, this.mazos[l].b, ...renglones(this.mazos[l].m).concat(renglones(this.mazos[l].s)).map(x => x[1])]) this.codigos.set(motor.idDe(c), c);
     for (const l of LADOS) this.g.selectDeck(l, new M.Deck(paraMotor(this.mazos[l]), G));
   }
   /* rehace una partida guardada: la semilla y las decisiones alcanzan para llegar siempre al mismo lugar */

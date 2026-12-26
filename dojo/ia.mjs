@@ -140,9 +140,10 @@ export function valor(s, plan, P, prom = 0, S = null) {
   if (s.fin) return s.gana === s.yo ? 1 : s.gana ? 0 : 0.5; return 1 / (1 + Math.exp(-aMano(s, plan, undefined, P.T) - (S ? pesoCartas(s, prom) : 0) - saberes(s, S)));
 }
 
-/* la chance que se le cuenta a una persona. A quien mueve, la mesa siempre le parece mejor de lo que es, y más cuanto más avanzada está la partida, porque no sabe qué va a bajar el otro.
-   Cuánto creerle salió de mirar cómo terminaron 121 partidas de la IA. v: la chance que dio; m: en qué mano. Lo que ya terminó no se toca */
-export const creible = (v, m = 3) => v == null || v <= 0 || v >= 1 ? v : 1 / (1 + Math.exp(0.1 * Math.min(3, Math.max(0, m - 3)) - 0.33 * Math.log(v / (1 - v))));
+/* la chance que se le cuenta a una persona. A quien mueve, la mesa siempre le parece mejor de lo que es, porque no sabe qué va a bajar el otro: eso se le descuenta, salvo en la primera mano, cuando todavía no pasó nada.
+   Una ventaja de la segunda o la tercera mano pesa más que la misma ventaja después, cuando las cuentas ya dan números más grandes.
+   Cuánto creerle salió de mirar cómo terminaron 314 partidas de la IA (5.210 jugadas). v: la chance que dio; m: en qué mano. Lo que ya terminó no se toca */
+export const creible = (v, m = 3) => v == null || v <= 0 || v >= 1 ? v : 1 / (1 + Math.exp((m > 1 ? 0.47 : 0) - (m > 1 && m < 4 ? 0.65 : 0.38) * Math.log(v / (1 - v))));
 
 /* mueve una chance de ganar un poco para arriba o para abajo */
 const mueve = (v, d) => { if (!d || v <= 0 || v >= 1) return v; return 1 / (1 + Math.exp(-Math.log(v / (1 - v)) - d)); };
