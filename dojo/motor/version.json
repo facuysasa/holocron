@@ -1,9 +1,9 @@
 {
  "motor": "https://github.com/SWU-Karabast/forceteki/tree/db1226603aa311ae8a66113ce0eb67d28b869dff",
- "f": "2026-12-26T05:09:36.220Z",
+ "f": "2026-12-26T07:09:33.616Z",
  "cartas": 2587,
  "sha": {
-  "motor.mjs": "911328256bf7d31d4c1a8aefbcdb0023bc9503f0c845863f24b3c09765bae0e8",
+  "motor.mjs": "4ab366b1e301ca5a10351554bb2451326479c05a1510263717bc236a6cbd3359",
   "cartas.json": "4a7007fc1db99d20a8ed07519a0a80c15b99edceff0ec5a85070cfdae1d799e9"
  }
 }
