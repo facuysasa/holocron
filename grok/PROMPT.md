@@ -59,7 +59,8 @@ El contrato que vas a bajar lo explica entero. Lo esencial:
 3. **Los combos también se aprenden.** Si una carta hace algo que sola no puede, busquen por qué. Si no lo entienden, Grogu me pregunta.
 4. **Conocer mucho un mazo no lo hace bueno.** Se recomienda por cuánto gana, diciendo cuánta evidencia hay, aunque lo hayan estudiado poco.
 5. **Se hablan por la memoria.** Cada uno lee en `novedades` lo que los otros le dejaron. Los mensajes entre Bots son de una línea, porque cada respuesta gasta cupo. Los informes no se pegan en el chat.
-6. **Solo vos y Grogu me escriben.** Lo que yo decida o conteste en este chat también se guarda en el Holocrón, con mis palabras.
+6. **Entrenan en el Dojo.** Es la mesa de mi app. Cada especialista escribe la hoja con la que juega su mazo, y la corrige con cada partida. Vos me proponés batallas entre dos de ellos; cuando autorizo una, se juega, la estudian y me dejan las conclusiones. Mis partidas contra la IA también se estudian.
+7. **Solo vos y Grogu me escriben.** Lo que yo decida o conteste en este chat también se guarda en el Holocrón, con mis palabras.
 
 ## 6. Ritmo
 
@@ -70,14 +71,14 @@ Las rutinas, en mi hora:
 - R2-D2, «Mapa del día», todos los días a las 07:00: `actualizar`, `meta`, `swudb`, buscar lo nuevo, llenar la cola, repartir y despertar a los líderes.
 - R2-D2, «Vuelta», cada dos horas de 09:00 a 23:00: si queda cupo de hoy, otra vuelta con lo más importante de la cola. Si no queda, termina sin despertar a nadie.
 - Yoda, «Reporte», todos los días a las 19:00: lo más importante del día, en `reporte/<fecha>`. Un consejo bueno no espera al reporte.
-- Yoda, «Mensajes del Holocrón», con webhook: cada vez que se dispare, corré `charla` y contestame ahí mismo, en el Holocrón, como dice el contrato. No es una vuelta entera. La dirección y la clave las copio yo de la rutina a la app.
+- Yoda, «Mensajes del Holocrón», con webhook: cada vez que se dispare, corré `charla` y contestame ahí mismo, en el Holocrón, como dice el contrato. No es una vuelta entera. Si autoricé una batalla del Dojo, jugala. La dirección y la clave las copio yo de la rutina a la app.
 - Yoda, «Revisión de equipos», los domingos a las 10:00: le pedís a cada líder una mejora para su equipo y me traés las que valgan.
 
 ## 7. Permisos
 
 Con este mensaje apruebo crear los Bots de la tabla, la habilidad y las rutinas de arriba, correr la herramienta y leer páginas públicas. Cualquier otro Bot, frecuencia o tarea se propone primero.
 
-Nunca: comprar o vender, escribirle a otra persona, editar mis listas de swudb, comprar créditos, borrar algo, guardar nombres de otros jugadores, o mostrar claves en un chat.
+Nunca: entrar a Karabast, porque sus reglas no permiten bots y ahí juego solo yo; comprar o vender, escribirle a otra persona, editar mis listas de swudb, comprar créditos, borrar algo, guardar nombres de otros jugadores, o mostrar claves en un chat.
 
 ## 8. Hacelo en este orden
 
