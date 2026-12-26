@@ -4,11 +4,11 @@
 /* rivales que juegan casi todo en el espacio: contra ellos conviene guardar lo que saca naves */
 const DE_NAVES = ['vader', 'luke', 'wedge'];
 /* inicial: qué buscar en la primera mano. curva: qué bajar en cada mano, desde la primera. guardar: no va de recurso. recurso: lo primero que va de recurso.
-   clave: cuánto más (o menos) vale de lo que parece, de -2 a 3. estilo: de -2 (aguantar) a 2 (apurar). combos: nombre, cartas y cómo funciona. naves: qué guardar contra mazos del espacio */
-const hojaBase = ({ inicial, curva, guardar, recurso, clave = '', estilo = 0, combos = [], naves = '', plan }) => {
-  const l = t => t.split(' ').filter(Boolean), p = l(clave);
+   clave: cuánto más (o menos) vale de lo que parece, de -2 a 3. estilo: de -2 (aguantar) a 2 (apurar). combos: nombre, cartas y cómo funciona. elige: de a pares, cuando la primera carta pregunta, elegir la segunda. naves: qué guardar contra mazos del espacio */
+const hojaBase = ({ inicial, curva, guardar, recurso, clave = '', estilo = 0, combos = [], elige = '', naves = '', plan }) => {
+  const l = t => t.split(' ').filter(Boolean), deADos = t => l(t).flatMap((c, i, x) => i % 2 ? [] : [[c, x[i + 1]]]);
   return {
-    inicial: l(inicial), curva: Object.fromEntries(curva.map((t, i) => [i + 1, l(t)]).filter(x => x[1].length)), guardar: l(guardar), recurso: l(recurso), clave: Object.fromEntries(p.flatMap((c, i) => i % 2 ? [] : [[c, +p[i + 1]]])), estilo,
+    inicial: l(inicial), curva: Object.fromEntries(curva.map((t, i) => [i + 1, l(t)]).filter(x => x[1].length)), guardar: l(guardar), recurso: l(recurso), clave: Object.fromEntries(deADos(clave).map(([c, n]) => [c, +n])), elige: Object.fromEntries(deADos(elige).map(([c, x]) => [c, [x]])), estilo,
     combos: combos.map(([n, cartas, que]) => ({ n, cartas: l(cartas), que })), contra: naves ? Object.fromEntries(DE_NAVES.map(k => [k, { guardar: l(naves) }])) : {}, plan
   };
 };
@@ -49,7 +49,7 @@ const HOJAS_BASE = Object.fromEntries(Object.entries({
   boba: {
     plan: 'Suma de a un punto: cada daño que no viene de un ataque deja que Boba haga uno más. Con la mesa armada remata directo a la base, con General Grievous y Devastator.',
     inicial: 'LAW:173 LOF:130 HMW:177 ASH:32 LAW:174 JTL:162', curva: ['LAW:173 LOF:130 HMW:177 ASH:32', 'LAW:174 JTL:162 ASH:30 JTL:137', 'JTL:240 JTL:140', 'ASH:146', '', 'HMW:159', 'JTL:143'],
-    guardar: 'HMW:159 JTL:143', recurso: 'SEC:172 SEC:183 LAW:44', clave: 'JTL:143 2 JTL:240 1 HMW:159 1', estilo: 1,
+    guardar: 'HMW:159 JTL:143', recurso: 'SEC:172 SEC:183 LAW:44', clave: 'JTL:143 2 JTL:240 1 HMW:159 1', elige: 'JTL:140 ASH:32', estilo: 1,
     combos: [['BT-1 y 0-0-0', 'LAW:173 LAW:174', 'BT-1 manda cartas rojas al descarte y 0-0-0 las cambia por un punto de daño a la base.'], ['Rancor Keeper con daño propio', 'ASH:32 JTL:140', 'IG-2000 también puede lastimar a las propias: si sobreviven, Rancor Keeper le pega a la base.']]
   },
   maul: {
@@ -60,7 +60,7 @@ const HOJAS_BASE = Object.fromEntries(Object.entries({
   luke: {
     plan: 'Pelea en el espacio, donde muchos mazos tienen poco. Luke hace un punto de daño cada vez que ataca un caza. Con más naves que el rival, Air Superiority y Resistance Blue Squadron sacan lo que haya en tierra.',
     inicial: 'JTL:158 ASH:153 JTL:147 IC27:73 JTL:151 LOF:144 JTL:149', curva: ['ASH:153 JTL:147 IC27:73 LOF:144 JTL:149', 'JTL:151 JTL:96 JTL:250 IC27:75', 'JTL:102 ASH:157', 'ASH:110 JTL:103 LOF:147'],
-    guardar: 'ASH:110 JTL:103 JTL:125 JTL:102', recurso: 'HMW:124 SEC:98 SEC:172 JTL:177', clave: 'JTL:149 1 JTL:102 1 ASH:110 1', estilo: 1,
+    guardar: 'ASH:110 JTL:103 JTL:125 JTL:102', recurso: 'HMW:124 SEC:98 SEC:172 JTL:177', clave: 'JTL:149 1 JTL:102 1 ASH:110 1', elige: 'JTL:174 JTL:151', estilo: 1,
     combos: [['Hotshot Maneuver con Red Five', 'JTL:174 JTL:151', 'La maniobra le hace dos de daño a una unidad, y al atacar Red Five le hace otros dos a la que ya está lastimada.']]
   },
   talzin: {
@@ -71,7 +71,7 @@ const HOJAS_BASE = Object.fromEntries(Object.entries({
   hemlockV: {
     plan: 'Arranca lento y llega lejos. Aguanta con centinelas y cura la base con Owen Lars y Kelnacca. Con Darth Sidious en mesa, lo que cura se vuelve daño. Termina con Pre Vizsla y Annihilator.',
     inicial: 'LAW:97 LAW:37 LOF:57 ASH:97 HMW:64 ASH:48', curva: ['LAW:97 LAW:37 LOF:57', 'ASH:97 HMW:64 HMW:62 LAW:39', 'ASH:48 HMW:36', 'ASH:49 JTL:43 LOF:91', 'LAW:133 LOF:70', 'IC27:26', 'ASH:53 LAW:101 HMW:42 LAW:44', '', '', 'JTL:41'],
-    guardar: 'LAW:133 JTL:43 ASH:53 JTL:41 IC27:26', recurso: 'SEC:78 JTL:78 LAW:101 HMW:113', clave: 'ASH:53 2 IC27:26 2 JTL:41 2', estilo: -2, naves: 'SEC:78 JTL:78',
+    guardar: 'LAW:133 JTL:43 ASH:53 JTL:41 IC27:26', recurso: 'SEC:78 JTL:78 LAW:101 HMW:113', clave: 'ASH:53 2 IC27:26 2 JTL:41 2', elige: 'HMW:42 IC27:26', estilo: -2, naves: 'SEC:78 JTL:78',
     combos: [['Darth Sidious y Kelnacca', 'IC27:26 HMW:36', 'Con Darth Sidious en mesa, lo que Kelnacca le cura a la base se vuelve daño a una unidad del rival.'], ['Darth Sidious y Dooku', 'IC27:26 HMW:42', 'Dooku prepara a otra unidad y cura lo que ella cuesta: Sidious hace ese mismo daño.']]
   },
   landoA: {
@@ -106,7 +106,7 @@ const HOJAS_BASE = Object.fromEntries(Object.entries({
   vaderIC: {
     plan: 'Sacrifica sus propias unidades con Vader para robar una carta y curar dos, y casi todas dejan algo al irse. La mejor es The Legacy Run, que reparte seis puntos de daño.',
     inicial: 'JTL:32 LOF:59 LAW:97 IC27:15 ASH:192', curva: ['LOF:59 JTL:32 IC27:15', 'ASH:192 HMW:55 ASH:77', 'ASH:48 IC27:144 ASH:194', 'LOF:213 HMW:202 ASH:49', '', 'HMW:204 IC27:148', 'ASH:53 HMW:94 LAW:44'],
-    guardar: 'LOF:213 JTL:43 ASH:53 HMW:204 LAW:96', recurso: 'SEC:186 JTL:41 LAW:101 SEC:38', clave: 'ASH:53 2 LOF:213 1 JTL:32 1 HMW:94 1', estilo: -1,
+    guardar: 'LOF:213 JTL:43 ASH:53 HMW:204 LAW:96', recurso: 'SEC:186 JTL:41 LAW:101 SEC:38', clave: 'ASH:53 2 LOF:213 1 JTL:32 1 HMW:94 1', elige: 'HMW:204 LOF:213', estilo: -1,
     combos: [['The Legacy Run dos veces', 'LOF:213 HMW:204', 'Nightbrother la trae del descarte por dos recursos y lista para atacar. Cuando termina la mano cae de nuevo y vuelve a repartir seis de daño.']]
   },
   lukeA: {
@@ -123,13 +123,13 @@ const HOJAS_BASE = Object.fromEntries(Object.entries({
   thrawnA: {
     plan: 'Cuando cae una unidad con «When Defeated», Thrawn repite el efecto. The Legacy Run reparte doce en vez de seis, y con Chimaera ni siquiera hace falta que caiga.',
     inicial: 'JTL:32 LOF:59 IC27:15 LAW:97 ASH:192 ASH:191', curva: ['LOF:59 JTL:32 IC27:15 ASH:191', 'ASH:192 HMW:55 HMW:87', 'ASH:48 LAW:237', 'LOF:213 HMW:202', 'JTL:39 LOF:70 HMW:203', 'HMW:204', 'ASH:53 HMW:94'],
-    guardar: 'LOF:213 JTL:39 LAW:133 ASH:53', recurso: 'HMW:94 LAW:86 HMW:202', clave: 'JTL:39 2 LOF:213 1 JTL:32 1 ASH:53 1', estilo: 0,
+    guardar: 'LOF:213 JTL:39 LAW:133 ASH:53', recurso: 'HMW:94 LAW:86 HMW:202', clave: 'JTL:39 2 LOF:213 1 JTL:32 1 ASH:53 1', elige: 'JTL:39 LOF:213 HMW:204 LOF:213', estilo: 0,
     combos: [['The Legacy Run y Chimaera', 'LOF:213 JTL:39', 'Chimaera usa el efecto de The Legacy Run sin que caiga, y Thrawn lo repite: doce puntos de daño repartidos.'], ['The Legacy Run y Nightbrother', 'LOF:213 HMW:204', 'Nightbrother la trae del descarte, ataca, y al final de la mano cae otra vez.']]
   },
   wedge: {
     plan: 'Cazas baratos con pilotos encima. Wedge baja un piloto por uno menos en cada mano. Red Leader cuesta menos con cada piloto y crea un X-Wing cuando recibe uno. Tiene que cerrar rápido.',
     inicial: 'JTL:147 ASH:153 IC27:73 JTL:247 JTL:145 JTL:93', curva: ['JTL:147 ASH:153 IC27:73 JTL:247', 'JTL:249 JTL:145 JTL:93 ASH:253', 'JTL:101 JTL:100 JTL:102', 'JTL:103 JTL:101'],
-    guardar: 'JTL:103 JTL:100 JTL:101', recurso: 'SEC:176 LAW:202 ASH:171', clave: 'JTL:101 1 JTL:247 1 JTL:103 1', estilo: 2,
+    guardar: 'JTL:103 JTL:100 JTL:101', recurso: 'SEC:176 LAW:202 ASH:171', clave: 'JTL:101 1 JTL:247 1 JTL:103 1', elige: 'JTL:100 JTL:147 JTL:93 JTL:101', estilo: 2,
     combos: [['Black One con Poe Dameron', 'JTL:147 JTL:100', 'Con Poe Dameron en juego, Black One hace un punto de daño en cada ataque, y con una mejora pega más fuerte.'], ['Red Leader con piloto', 'JTL:101 JTL:93', 'Cada piloto abarata a Red Leader, y cuando le subís uno crea un X-Wing.']]
   },
   obiverde: {

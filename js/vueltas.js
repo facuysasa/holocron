@@ -16,10 +16,12 @@ const proximas = (n = 1) => { const l = []; for (let i = 0; i < 8 && l.length < 
 const sinCupoHoy = () => { const c = doc('sistema/estado')?.cupo; return objeto(c) && c.dia === hoy() && nro(c.hoy) >= 95; };
 
 /* ---------- qué dejó cada uno ---------- */
-const DEJA = { visto: ['cosa mirada', 'cosas miradas'], aprende: ['aprendizaje', 'aprendizajes'], cruce: ['plan corregido', 'planes corregidos'], combo: ['combo', 'combos'], informe: ['informe', 'informes'], gusto: ['gusto tuyo', 'gustos tuyos'], consejo: ['consejo para vos', 'consejos para vos'], pregunta: ['pregunta para vos', 'preguntas para vos'], propuesta: ['cambio propuesto', 'cambios propuestos'] };
-let _trabajos = null, _vueltas = null; memoria.alTocar(t => { if (DEJA[t] || /^(vuelta|mio|mazo|rival|agente|mensaje)$/.test(t)) _trabajos = _vueltas = null; });
+const DEJA = { visto: ['cosa mirada', 'cosas miradas'], aprende: ['aprendizaje', 'aprendizajes'], cruce: ['plan corregido', 'planes corregidos'], combo: ['combo', 'combos'], informe: ['informe', 'informes'], gusto: ['gusto tuyo', 'gustos tuyos'], consejo: ['consejo para vos', 'consejos para vos'], pregunta: ['pregunta para vos', 'preguntas para vos'], propuesta: ['cambio propuesto', 'cambios propuestos'], batalla: ['batalla propuesta', 'batallas propuestas'], conclusion: ['conclusión del Dojo', 'conclusiones del Dojo'], hoja: ['hoja de juego corregida', 'hojas de juego corregidas'] };
+let _trabajos = null, _vueltas = null; memoria.alTocar(t => { if (DEJA[t] || /^(vuelta|mio|mazo|rival|agente|mensaje|juego)$/.test(t)) _trabajos = _vueltas = null; });
+/* los dos mazos de una batalla o de una partida del Dojo */
+const deQuienes = id => { const b = doc('batalla/' + id), g = doc('juego/' + id); return objeto(b) ? [b.a, b.b] : [g?.datos?.a?.id, g?.datos?.b?.id]; };
 /* de qué mazos trata */
-const trata = (t, id, v) => [...new Set((t === 'visto' ? lista_(v.para) : t === 'cruce' ? id.split('/') : [v.mazo, v.rival]).map(x => texto(x, 20)).filter(x => x && mazo(x)))];
+const trata = (t, id, v) => [...new Set((t === 'visto' ? lista_(v.para) : t === 'cruce' ? id.split('/') : t === 'hoja' ? [id] : t === 'batalla' ? [v.a, v.b] : t === 'conclusion' ? deQuienes(id) : [v.mazo, v.rival]).map(x => texto(x, 20)).filter(x => x && mazo(x)))];
 /* quién lo dejó. Un consejo es siempre de Yoda, y ahí «por» es en qué se basa */
 const autor = (t, v) => { const a = t === 'consejo' ? 'yoda' : texto(v.de || v.por, 20); return a !== 'vos' && (AGENTES[a] || mazo(a) || objeto(doc('agente/' + a))) ? a : ''; };
 /* todo lo que tiene autor y fecha. De acá salen las vueltas (con lo que además tiene hora) y la última vez que trabajó cada uno */
@@ -58,6 +60,13 @@ function planear(k = modo()) {
   if (e) va('yoda', '', 'Contestarte', `Le escribiste ${cuando(e[1].f)}.`, 'chat', 1);
   if (d.length) va('r2d2', '', 'Lo que dejaste vos', `${cant(d.length, 'cosa', 'cosas')} que todavía nadie estudió.`, 'hyperspace', 1);
   docs('pedido').filter(([id, p]) => objeto(p) && p.tipo === 'cruce' && mazo(p.mazo) && mazo(p.rival) && libre(id)).slice(0, 2).forEach(([, p]) => va('windu', p.mazo, `${n(p.mazo)} contra ${n(p.rival)}`, 'Pediste que estudien este cruce.', `cruce/${p.mazo}/${p.rival}`, 1));
+  /* el Dojo: lo que autorizaste, lo que ya se jugó y falta estudiar, y tus partidas. Una herramienta del bot anterior a la versión 5 no conoce estas piezas */
+  if (typeof batallas === 'function') {
+    const N = x => `${n(x.a)} contra ${n(x.b)}`, l = batallas(), en = (...e) => l.filter(([id]) => e.includes(enQueVa(id))), sv = dojoSinVer();
+    en('espera', 'corte').slice(0, 2).forEach(([id, x]) => va('windu', x.a, `Batalla: ${N(x)}`, enQueVa(id) === 'espera' ? 'La autorizaste y todavía no se jugó.' : 'Quedó a medias y hay que terminarla.', 'dojo/agentes', 1));
+    en('piensa').slice(0, 2).forEach(([id, x]) => va('windu', x.a, `Conclusiones: ${N(x)}`, 'La batalla ya se jugó y falta que los dos agentes la estudien.', `batalla/${id}`, 1));
+    if (sv.length) { const g = sv[0][1], r = g.datos[otroLado(g.yo)].id; va('thrawn', mazo(r) ? r : '', 'Tus partidas del Dojo', `${cant(sv.length, 'partida', 'partidas')} sin estudiar. ${mazo(r) ? `${n(r)} tiene que aprender de la última.` : ''}`.trim(), `repeticion/${sv[0][0]}`, 1); }
+  }
   if (s.length) va('bb8', '', 'Tus partidas', `${cant(s.length, 'partida tuya', 'partidas tuyas')} sin estudiar${per ? `, ${per} ${per === 1 ? 'perdida' : 'perdidas'}. Empieza por las que perdiste contra los más jugados` : ''}.`, '', 1);
   const cruce = (id, c) => va('windu', id, `${n(id)} contra ${n(c.j)}`, `Gana ${cien(c.p)} de cada 100 y es ${num(c.w * 100)} de cada 100 rivales. Si llega a 50, su chance en un torneo sube ${num(ganancia(c) * 100)}.`, `cruce/${id}/${c.j}`);
   /* Windu: primero conocer los que menos se conocen; los que ya se conocen, el cruce que más puede subir */
@@ -83,8 +92,8 @@ const dura = ms => { const m = Math.max(1, Math.round(ms / 6e4)), h = Math.floor
 const isoDe = f => new Date(f).toISOString(), diaV = f => { const d = elDia(isoDe(f)), n = diasDesde(d); return d === sumarDias(hoy(), 1) ? 'Mañana' : d > hoy() ? mayus(larga(d)) : n === 0 ? 'Hoy' : n === 1 ? 'Ayer' : mayus(larga(d)); };
 const vueltaElegida = () => vueltas().find(x => x.id === U.vuelta) || ultimaVuelta() || vueltas()[0];
 /* cómo se nombra cada cosa que quedó guardada, y a dónde lleva */
-const nombreT = e => e.t === 'cruce' ? `Plan de ${unirY(e.sobre.map(i => mazo(i).n)).replace(' y ', ' contra ')}` : recorta(e.v.t || e.v.n || e.v.nota || e.id, 260);
-const vaA = e => e.t === 'cruce' ? 'cruce/' + e.id : e.t === 'combo' ? 'combo/' + e.id : e.t === 'gusto' ? 'gustos' : '';
+const nombreT = e => e.t === 'hoja' ? `Cómo juega ${mazo(e.id)?.n || e.id}: ${recorta(texto(e.v.cambio), 220)}` : e.t === 'conclusion' ? recorta(texto(e.v.resumen), 260) : e.t === 'cruce' ? `Plan de ${unirY(e.sobre.map(i => mazo(i).n)).replace(' y ', ' contra ')}` : recorta(e.v.t || e.v.n || e.v.nota || e.id, 260);
+const vaA = e => e.t === 'cruce' ? 'cruce/' + e.id : e.t === 'combo' ? 'combo/' + e.id : e.t === 'gusto' ? 'gustos' : e.t === 'hoja' ? 'hoja/' + e.id : e.t === 'batalla' ? 'dojo/agentes' : e.t === 'conclusion' ? (doc('batalla/' + e.id) ? 'batalla/' : 'repeticion/') + e.id : '';
 const filaT = e => { const u = segura(e.v.u), a = vaA(e), t = esc(nombreT(e)); return `<li>${cara(e.de, 'xs')}<div><p>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>` : a ? `<a href="#${esc(a)}">${t}</a>` : t}</p><small>${nombreDe(e.de)}, ${e.conHora ? hora(e.v.f) : corta(e.v.f)}. ${mayus(DEJA[e.t][0])}${e.t === 'visto' && e.v.nada ? ', no aportó nada nuevo' : ''}</small></div></li>`; };
 const filaPlan = (p, marca = '') => { const t = esc(texto(p.t, 120)), u = /^[a-z]+(\/[\w-]+)*$/.test(p.u || '') ? p.u : p.a && mazo(p.a) ? (esMio(p.a) ? 'mazo/' : 'rival/') + p.a : ''; return `<li>${cara(p.a || p.de, 's')}<div><p class="n-t">${u ? `<a href="#${esc(u)}">${t}</a>` : t}</p><p class="n-p">${esc(texto(p.por, 400))}</p><p class="n-l"><span>${p.de === 'cuenta' ? '' : nombreDe(p.de)}</span>${marca}</p></div></li>`; };
 

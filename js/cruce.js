@@ -80,7 +80,7 @@ B.cruBase = a => { const { id, r, v, c, x } = partir(a); if (!c) return ''; cons
 VISTAS.cruce = ([id, r]) => { if (!mazo(id)?.mio) return VISTAS.mazos(); if (!mazo(r)) return VISTAS.mazo([id]); const a = `${id}/${r}`;
   return `<div class="miga"><a href="#mazos">Mis mazos</a><a href="#mazo/${id}">${esc(mazo(id).n)}</a><span>contra ${esc(mazo(r).n)}</span></div>${bloque('cruRivales', 'panel b-gris fina', 'section', a)}${bloque('cruCab', 'panel b-oro', 'section', a)}
   <div class="dos ancha">${bloque('cruGanar', 'panel b-verde', 'section', a)}${bloque('cruSide', 'panel b-azul', 'section', a)}</div>${bloque('cruManos', 'panel b-oro', 'section', a)}
-  <div class="dos">${bloque('cruCuidado', 'panel b-rojo', 'section', a)}${bloque('cruDuele', 'panel b-verde', 'section', a)}</div><div class="dos ancha">${bloque('cruBase', 'panel b-gris', 'section', a)}<section class="panel b-rojo"><h2>Su ritmo</h2>${reloj(r) || '<p class="gris">Faltan partidas suyas para medirlo.</p>'}<div class="botones">${irA('Todo sobre ' + esc(mazo(r).n), 'rival/' + r)}</div></section></div>`; };
+  <div class="dos">${bloque('cruCuidado', 'panel b-rojo', 'section', a)}${bloque('cruDuele', 'panel b-verde', 'section', a)}</div><div class="dos ancha">${bloque('cruBase', 'panel b-gris', 'section', a)}<section class="panel b-rojo"><h2>Su ritmo</h2>${reloj(r) || '<p class="gris">Faltan partidas suyas para medirlo.</p>'}<div class="botones">${mazo(id).m && mazo(r).m ? irA('Entrenarlo en el Dojo', `dojo/vos/${id}/${r}`, 'lleno') : ''}${irA('Todo sobre ' + esc(mazo(r).n), 'rival/' + r)}</div></section></div>`; };
 
 /* ---------- una partida suelta ---------- */
 const deQuien = g => misMazos().find(i => jugue(g, i)) || '';

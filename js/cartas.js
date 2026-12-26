@@ -19,11 +19,12 @@ function indice() {
 const uno = id => (indice(), PORNUM.get(id) || id || '');
 const carta = id => indice().get(uno(id));
 const nombreCarta = id => carta(id)?.n || texto(id, 40);
-const dibujo = c => c.set ? `https://cdn.swu-db.com/images/cards/${c.set}/${String(c.num).padStart(3, '0')}.png` : '';
+/* atras: la otra cara de un líder, la que muestra cuando está en la mesa como unidad */
+const dibujo = (c, atras) => c.set ? `https://cdn.swu-db.com/images/cards/${c.set}/${String(c.num).padStart(3, '0')}${atras ? '-b' : ''}.png` : '';
 const colorCarta = c => ASPECTO[[...(c.a || '')].find(x => ASPECTO[x])] || 'gris';
 const acostada = c => c.t === 'L' || c.t === 'B';
 /* un naipe propio, simple, que se tapa con el dibujo real cuando carga */
-const naipe = (c, cls = '') => `<span class="naipe ${colorCarta(c)} ${cls} ${acostada(c) ? 'ac' : ''}"><span class="np-c">${c.c}</span><b>${esc(c.n)}</b><i>${esc(c.sub)}</i><span class="np-p">${TIPO[c.t]}<em>${c.set} ${c.num}</em></span>${REALES ? `<img src="${dibujo(c)}" alt="${esc(c.n)}" loading="lazy" decoding="async" ${acostada(c) ? 'class="acostada"' : ''} data-real>` : ''}</span>`;
+const naipe = (c, cls = '', atras = false) => { const ac = acostada(c) && !atras; return `<span class="naipe ${colorCarta(c)} ${cls} ${ac ? 'ac' : ''}"><span class="np-c">${c.c}</span><b>${esc(c.n)}</b><i>${esc(c.sub)}</i><span class="np-p">${TIPO[c.t]}<em>${c.set} ${c.num}</em></span>${REALES ? `<img src="${dibujo(c, atras)}" alt="${esc(c.n)}" loading="lazy" decoding="async" ${ac ? 'class="acostada"' : ''} data-real>` : ''}</span>`; };
 /* una carta dentro de una lista: el naipe chico y al lado el texto */
 const conCarta = (id, t, extra = '') => { const c = carta(id); return c ? `<li class="cc"><button type="button" class="nb" data-a="verCarta" data-id="${esc(c.id)}" aria-label="Ver ${esc(c.n)}">${naipe(c, 'mn')}</button><div><b>${esc(c.n)}</b>${t}</div>${extra}</li>` : ''; };
 

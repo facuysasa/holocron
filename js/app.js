@@ -1,6 +1,6 @@
 /* Navegación, acciones y arranque. */
-const SECCIONES = [['hoy', 'Hoy', 'hoy'], ['chat', 'Chat', 'chat'], ['mazos', 'Mis mazos', 'mazos'], ['rivales', 'Rivales', 'rivales'], ['hyperspace', 'Hyperspace', 'ojo'], ['nuevos', 'Mazos nuevos', 'tabla'], ['cartas', 'Cartas', 'cartas'], ['agentes', 'Agentes', 'llave'], ['memoria', 'Memoria', 'nota']];
-const MADRE = { gustos: 'nuevos', mazo: 'mazos', cruce: 'mazos', partida: 'mazos', combo: 'mazos', rival: 'rivales', informe: 'memoria' }, ABAJO = ['hoy', 'chat', 'mazos', 'rivales'];
+const SECCIONES = [['hoy', 'Hoy', 'hoy'], ['chat', 'Chat', 'chat'], ['mazos', 'Mis mazos', 'mazos'], ['rivales', 'Rivales', 'rivales'], ['dojo', 'Dojo', 'dojo'], ['hyperspace', 'Hyperspace', 'ojo'], ['nuevos', 'Mazos nuevos', 'tabla'], ['cartas', 'Cartas', 'cartas'], ['agentes', 'Agentes', 'llave'], ['memoria', 'Memoria', 'nota']];
+const MADRE = { gustos: 'nuevos', mazo: 'mazos', cruce: 'mazos', partida: 'mazos', combo: 'mazos', rival: 'rivales', informe: 'memoria', mesa: 'dojo', repeticion: 'dojo', batalla: 'dojo', hoja: 'dojo' }, ABAJO = ['hoy', 'chat', 'mazos', 'rivales'];
 const app = $('#app'), dlg = document.createElement('dialog'); document.body.append(dlg);
 
 /* ---------- ventanas ---------- */
@@ -21,7 +21,7 @@ const ruta = () => { const p = location.hash.slice(1).split('/').map(x => { try 
 function ir(igual) {
   const [v, a] = ruta(), otra = vista !== location.hash; if (!igual) { alturas[turno] = scrollY; const s = history.state?.i; turno = s || Date.now(); if (!s) history.replaceState({ i: turno }, ''); }
   if (dlg.open && !igual) { debajo.length = 0; dlg.close(); } if (otra) Object.assign(U, { copiado: '', archivo: '', resp: '', releido: '', dejado: '', cx: '', grok: '', real: false, todasPart: false, todosRaros: false, qr: false, sacar: '', pedido: '', buscaG: '' }); mapa?.fin(); mapa = null; vista = location.hash; document.body.dataset.vista = v;
-  app.innerHTML = unir(VISTAS[v](a)); const m = MADRE[v] || v; document.title = `${{ mazo: mazo(a[0])?.n, rival: mazo(a[0])?.n, combo: combo(a[0])?.n, informe: a[0], conexion: 'Conexión', gustos: 'Tus gustos' }[v] || SECCIONES.find(x => x[0] === m)?.[1] || 'Holocrón'} · Holocrón`;
+  app.innerHTML = unir(VISTAS[v](a)); const m = MADRE[v] || v; document.title = `${{ mazo: mazo(a[0])?.n, rival: mazo(a[0])?.n, hoja: mazo(a[0])?.n && `Cómo juega ${mazo(a[0]).n}`, combo: combo(a[0])?.n, informe: a[0], conexion: 'Conexión', gustos: 'Tus gustos' }[v] || SECCIONES.find(x => x[0] === m)?.[1] || 'Holocrón'} · Holocrón`;
   $$('#nav a, #abajo a').forEach(x => x.dataset.v === m ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')); $('#abajo button').classList.toggle('on', !ABAJO.includes(m)); LUEGO[v]?.(a);
   if (!igual) { scrollTo(0, alturas[turno] || 0); $('#nav a[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
 }
@@ -57,7 +57,7 @@ async function cargarPaquete(a) {
 /* ---------- acciones ---------- */
 const cambiaCarta = d => { if (U.cartaDe) { const s = debajo.length; verCarta(U.cartaDe); debajo.length = s; } };
 const ACCIONES = {
-  cerrar, ficha: d => fichaAgente(d.id), mas: () => dialogo(`<h2>Más</h2><ul class="mas-l">${[...SECCIONES.filter(s => !ABAJO.includes(s[0])), ['conexion', 'Conexión', 'llave']].map(([k, n, i]) => `<li><a href="#${k}">${cara({ hyperspace: 'r2d2', nuevos: 'quigon', cartas: 'han', agentes: 'windu', memoria: 'huyang', conexion: 'gnk' }[k], 'm')}<b>${n}</b></a></li>`).join('')}</ul>${btn('Cerrar', 'cerrar')}`, 'hoja-baja'),
+  cerrar, ficha: d => fichaAgente(d.id), mas: () => dialogo(`<h2>Más</h2><ul class="mas-l">${[...SECCIONES.filter(s => !ABAJO.includes(s[0])), ['conexion', 'Conexión', 'llave']].map(([k, n, i]) => `<li><a href="#${k}">${cara({ hyperspace: 'r2d2', nuevos: 'quigon', cartas: 'han', agentes: 'windu', memoria: 'huyang', conexion: 'gnk', dojo: 'yoda' }[k], 'm')}<b>${n}</b></a></li>`).join('')}</ul><div class="botones">${btn('Cerrar', 'cerrar')}<small class="gris">Versión ${VERSION}</small></div>`, 'hoja-baja'), renovar,
   modo: d => { cambiar('ajuste/general', { modo: MODOS[d.v] ? d.v : 'entrenamiento' }); }, yoda: d => { decidir(d.id, d.v); const c = doc('consejo/' + d.id); if (d.v === 'si' && objeto(c?.senal)) globo('Anotado. Lo mido con tus próximas partidas.'); }, otraIdea: () => { U.idea = (U.idea || 0) + 1; pintar('yoda'); }, medir: d => cambiar('decision/' + d.id, { v: 'si', res: d.v === '1' ? 1 : -1, resf: ahora() }), dia: d => { U.dia = d.v; pintar('reporte'); },
   verGrogu: () => dialogo(`<section class="g-dlg" data-b="grogu">${B.grogu()}</section><div class="botones">${btn('Cerrar', 'cerrar', '', 'fino')}</div>`),
   responder: d => { const p = doc('pregunta/' + d.id), t = lista_(p?.op)[+d.v]; if (t) contestar(d.id, texto(t, 200)); },
@@ -140,11 +140,32 @@ document.addEventListener('change', async e => {
 /* dibujos reales: si alguno no carga, queda el naipe propio */
 document.addEventListener('error', e => { if (e.target.dataset?.real !== undefined) e.target.remove(); }, true);
 
+/* el mismo número que CAJA en sw.js */
+const VERSION = 5, RECARGUE = 'holocron-recargue', Edicion = { nueva: 0, mire: 0, volvi: 0, toco: false };
+$('.pie').insertAdjacentHTML('afterbegin', `<b>Versión ${VERSION}.</b> `);
+
 /* ---------- arranque ---------- */
 (async () => {
   U.idea = 0; if (window.HOLOCRON_SEMILLA) memoria.semilla(window.HOLOCRON_SEMILLA); await memoria.arrancar();
   /* lo que llega con «Compartir» desde el celular */
   const q = new URLSearchParams(location.search), com = [q.get('u'), q.get('t'), q.get('n')].filter(Boolean).join(' ').match(/https:\/\/\S+/)?.[0]; if (com) { history.replaceState(null, '', location.pathname); const s = Replay.slugDe(com); location.hash = s ? 'traer' : 'hyperspace'; if (s) setTimeout(() => ACC.traer(), 200); U.compartido = com; }
   ir(); setTimeout(() => { medirHoy(); medirConsejos(); }, 50); await Conexion.arrancar(); if (U.compartido) { const f = $('[data-f="dejar"] [name="u"]') || $('[data-f="traer"] [name="t"]', dlg); if (f) f.value = U.compartido; } setTimeout(releerSolo, 5000);
-  if (DONDE === 'app' && 'serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { });
+  if (DONDE === 'app' && 'serviceWorker' in navigator && window.isSecureContext) await navigator.serviceWorker.register('sw.js').catch(() => { });
+  if (sessionStorage.getItem(RECARGUE) === String(VERSION)) { sessionStorage.removeItem(RECARGUE); globo(`Listo: ya estás en la versión ${VERSION}.`); } Edicion.volvi = Date.now(); mirarVersion();
 })();
+
+/* ---------- versión ---------- */
+/* La app instalada queda abierta de fondo y sola no se renueva. Por eso, cada vez que volvés a ella y cada media hora, se fija qué número hay publicado. Si es más nuevo, lo baja entero y se recarga; si estás en el medio de algo, te avisa y elegís cuándo */
+const ocupado = () => (document.body.dataset.vista === 'mesa' && !Mesa.e?.fin) || !!DJ.corre || dlg.open || $$('textarea:not([readonly]), input:not([type=range]):not([type=checkbox])').some(x => x.value);
+async function mirarVersion() {
+  if (DONDE !== 'app' || !navigator.onLine || document.hidden || Edicion.nueva || Date.now() - Edicion.mire < 2e5) return; Edicion.mire = Date.now();
+  try {
+    const r = await fetch('sw.js', { cache: 'no-store' }), n = r.ok ? +((await r.text()).match(/'holocron-(\d+)'/)?.[1] || 0) : 0; if (n <= VERSION) return;
+    const sw = navigator.serviceWorker, reg = await sw?.getRegistration(); if (reg) { const lista = new Promise(si => sw.addEventListener('controllerchange', si, { once: true })); await reg.update(); if (reg.installing || reg.waiting) await Promise.race([lista, new Promise(si => setTimeout(si, 3e4))]); }
+    Edicion.nueva = n; if (Date.now() - Edicion.volvi < 12e3 && !Edicion.toco && !ocupado() && sessionStorage.getItem(RECARGUE) !== String(n)) return renovar(); avisarNueva();
+  } catch { /* sin red: se fija de nuevo la próxima vez */ }
+}
+function renovar() { try { sessionStorage.setItem(RECARGUE, Edicion.nueva); } catch { /* igual se recarga */ } location.reload(); }
+function avisarNueva() { if ($('#nueva')) return; const d = document.createElement('div'); d.id = 'nueva'; d.setAttribute('role', 'status'); d.innerHTML = `<span>Salió la versión ${Edicion.nueva} del Holocrón.</span>${btn('Actualizar', 'renovar', '', 'mini lleno')}`; document.body.append(d); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { Object.assign(Edicion, { volvi: Date.now(), toco: false }); mirarVersion(); } });
+['pointerdown', 'keydown'].forEach(t => addEventListener(t, () => { Edicion.toco = true; }, { passive: true })); setInterval(mirarVersion, 18e5);
