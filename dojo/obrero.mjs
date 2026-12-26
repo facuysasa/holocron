@@ -1,7 +1,7 @@
 /* El que juega en el Dojo, en un hilo aparte para que la pantalla no se trabe. Tiene la partida de verdad, y para cada lado que maneja la IA, una cabeza con su propia copia de la mesa.
    Le llegan pedidos { id, que, … } y contesta { id, … }. Mientras juega, va mandando { que: 'paso', … } con cada jugada. */
 import { abrirMotor, Partida, Cronista, LADOS, otro, repetir, enNumeros, enFrase } from './arbitro.mjs';
-import { Cabeza, mover, saberDe, repasar, conCodigo, conBase, deSerie } from './ia.mjs';
+import { creible, Cabeza, mover, saberDe, repasar, conCodigo, conBase, deSerie } from './ia.mjs';
 
 let motor = null, P = {}, J = null, turno = 0;
 const espera = ms => new Promise(r => setTimeout(r, ms));
@@ -82,7 +82,7 @@ function estado(desde = J.vistos || 0) {
 function fila(l, r) { if (r.tipo === 'accion' && r.v > 0 && r.v < 1) { const c = J.cab[l]; J.filas.push([l, c.lec.mesa(J.p, l, new Set(J.p.jugador(l).hand.map(x => x.uuid))), r.v, J.p.dec.length]); } }
 function aconseja(l, ms = 1500) {
   const q = J.p.pregunta(l); if (!q) return { l: [] }; const c = J.cab[l]; c.seguir(J.p.dec); const r = c.pensar(l, { hondo: 2, tope: 14, ancho: 4, ms, cuenta: true }); J.idea = { n: J.p.dec.length, l, r, t: q.tipo };
-  return { tipo: q.tipo, v: r.v, l: (r.r || []).slice(0, 4).map(x => ({ o: x.t || '', t: (q.tipo === 'accion' ? contada(l, x) : '') || decir(l, x.hechas, q) || x.t, v: x.v, resp: x.resp ? enFrase(x.resp.msg || [], J.datos, otro(l)) : '' })), hace: r.dec ? HACE[q.tipo]?.(r, decir(l, r.dec, q)) || (decir(l, r.dec, q) && `Yo elegiría ${decir(l, r.dec, q)}.`) : '' };
+  return { tipo: q.tipo, v: creible(r.v), l: (r.r || []).slice(0, 4).map(x => ({ o: x.t || '', t: (q.tipo === 'accion' ? contada(l, x) : '') || decir(l, x.hechas, q) || x.t, v: creible(x.v), resp: x.resp ? enFrase(x.resp.msg || [], J.datos, otro(l)) : '' })), hace: r.dec ? HACE[q.tipo]?.(r, decir(l, r.dec, q)) || (decir(l, r.dec, q) && `Yo elegiría ${decir(l, r.dec, q)}.`) : '' };
 }
 const HACE = { mulligan: r => r.cambia ? 'Yo cambiaría la mano entera.' : 'Yo me quedaría con esta mano.', initiative: () => 'Yo arrancaría con la iniciativa.', recurso: (r, t) => t ? `Yo pondría de recurso: ${t}.` : 'Yo no pondría ningún recurso en esta mano.' };
 const contada = (l, x) => enFrase(x.msg || [], J.datos, l) || x.t || '';
@@ -91,7 +91,7 @@ function decir(l, dec, q) { const n = u => { const c = J.p.g.findAnyCardInAnyLis
 /* compara lo que hizo la persona con lo que haría la IA, para el repaso del final */
 function anotar(l, q, k) {
   if (q.tipo !== 'accion') return; let i = J.idea; if (!i || i.n !== J.p.dec.length || i.l !== l) { aconseja(l, 500); i = J.idea; } const r = i.r, o = q.ops.find(o => String(o.k) === String(k) || o.uu?.includes(k[1])), x = r.r?.find(x => x.t === o?.t); if (r.v > 0 && r.v < 1) J.filas.push([l, J.cab[l].lec.mesa(J.p, l, new Set(J.p.jugador(l).hand.map(x => x.uuid))), r.v, J.p.dec.length]);
-  if (x && r.r[0] !== x && r.v - x.v > 0.03) J.repaso.push({ n: J.p.dec.length, m: J.p.mano, hizo: contada(l, x), mejor: contada(l, r.r[0]), baja: Math.round((r.v - x.v) * 100), de: Math.round(r.v * 100) });
+  const m = J.p.mano, de = creible(r.v), baja = x && de - creible(x.v); if (x && r.r[0] !== x && baja > 0.015) J.repaso.push({ n: J.p.dec.length, m, hizo: contada(l, x), mejor: contada(l, r.r[0]), baja: Math.round(baja * 100), de: Math.round(de * 100) });
 }
 
 /* los pedidos van de a uno, salvo los que frenan */

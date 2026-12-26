@@ -42,6 +42,9 @@ export function reagrupada(s) { for (const x of [s.a, s.b]) { for (const u of x.
 /* la mano ya terminó. Se cuenta sin las dos cartas nuevas y sin enderezar, igual que una mano a medio jugar: si no, pasar parecería mejor que atacar solo por mirar una mano más lejos */
 export function cerrada(s) { s.cerro = 1; s.tomada = 0; s.paso = 0; for (const x of [s.a, s.b]) { x.n = Math.max(0, x.n - 2); x.lis = 0; } s.a.ocultas = Math.max(0, s.a.ocultas - 2); return s; }
 
+/* pasar deja que el otro cierre la mano ahí mismo, y se quede con la iniciativa si todavía está libre: lo que iba a atacar después ya no ataca. pasa: quién pasó, 1 si fue quien mira */
+const siCierra = (s, pasa) => ({ ...s, cerro: 1, tomada: 0, paso: 0, ini: s.tomada ? s.ini : 1 - pasa, a: { ...s.a, lis: 0 }, b: { ...s.b, lis: 0 } });
+
 /* ---------- cómo seguiría la pelea si nadie jugara más cartas ---------- */
 const copiaU = u => ({ pw: u.pw, hp: u.hp, ex: u.ex, es: u.es, sh: u.sh, sen: u.sen, sab: u.sab, ow: u.ow, raid: u.raid, rest: u.rest, grit: u.grit, esc: u.esc, vent: u.vent, v: u.val + (u.p > 0 ? u.p * 1.5 : 0) });
 function mejorAtaque(yo, el) {
@@ -82,7 +85,13 @@ export function pesoCartas(s, prom = 0) {
   let t = 0; const m = s.a.mano.map(c => c.p); for (let i = 0; i < s.a.ocultas; i++) m.push(prom); if (s.a.baja && m.length) m.splice(m.indexOf(Math.min(...m)), 1); for (const x of m) t += x; for (const u of s.a.un) t += u.p; for (const u of s.b.un) t -= u.p; return t;
 }
 /* lo que el agente del mazo sabe y no se ve en la mesa: sus combos y si conviene apurar */
-const junta = (x, f) => { const mesa = new Set(), mano = new Set((x.mano || []).map(c => c.f.i)); for (const u of x.un) { mesa.add(u.f.i); for (const k of u.lleva || []) mesa.add(k); } let t = 0; for (const [cartas, fuerza] of f) { let a = 0, b = 0; for (const c of cartas) if (mesa.has(c)) a++; else if (mano.has(c)) b++; const n = cartas.length, k = (a + b) / n; if (a) t += fuerza * (a === n ? 0.55 : k === 1 ? 0.4 : 0.12 * k); else if (k === 1) t += fuerza * 0.22; } return t; };
+/* las piezas de un combo que ya están en juego. Una mejora cuenta si la lleva puesta una unidad de ese combo */
+const puestas = (un, c) => c.l.filter(n => un.some(u => u.f.i === n || u.lleva?.includes(n) && (!c.mej.includes(n) || !c.un.length || c.un.includes(u.f.i))));
+const junta = (x, f) => {
+  const mano = new Set((x.mano || []).map(c => c.f.i)); let t = 0;
+  for (const c of f) { const a = puestas(x.un, c).length, b = c.l.filter(n => mano.has(n)).length, n = c.l.length; t += c.f * (a === n ? 0.55 : a && a + b >= n ? 0.4 : a ? 0.12 * a / n : b === n ? 0.22 : 0); }
+  return t;
+};
 function saberes(s, S) {
   if (!S) return 0; const y = S[s.yo], e = S[otro(s.yo)]; let t = 0; if (y) { if (y.combos.length) t += junta(s.a, y.combos); if (y.estilo) t += y.estilo * 0.03 * (s.b.max - s.b.hp); } if (e?.combos.length) t -= junta({ un: s.b.un }, e.combos); return t;
 }
@@ -97,20 +106,25 @@ export function valor(s, P, prom = 0, S = null) {
   if (s.fin) return s.gana === s.yo ? 1 : s.gana ? 0 : 0.5; return 1 / (1 + Math.exp(-aMano(s, undefined, P.T) - (S ? pesoCartas(s, prom) : 0) - saberes(s, S)));
 }
 
+/* la chance que se le cuenta a una persona. A quien mueve, la mesa siempre le parece mejor de lo que es: cuando la cuenta de arriba da 75, después gana la mitad de las veces.
+   Cuánto creerle salió de mirar cómo terminaron 172 partidas de la IA contra sí misma. Lo que ya terminó no se toca */
+export const creible = v => v == null || v <= 0 || v >= 1 ? v : 1 / (1 + Math.exp(-0.33 * (Math.log(v / (1 - v)) - 1.1)));
+
 /* mueve una chance de ganar un poco para arriba o para abajo */
 const mueve = (v, d) => { if (!d || v <= 0 || v >= 1) return v; return 1 / (1 + Math.exp(-Math.log(v / (1 - v)) - d)); };
 /* ---------- lo que sabe el agente de cada mazo ---------- */
 /* Junta tres cosas: lo que ese mazo aprendió jugando acá (practica), la hoja que escribe su agente y sus combos. Con eso la IA juega como juega ese mazo, y no como uno cualquiera.
    hoja: { inicial: [cartas que se buscan al empezar], curva: { mano: [qué bajar] }, guardar: [no gastarlas de recurso], recurso: [las primeras en ir de recurso], desde: { carta: mano }, clave: { carta: -2 a 3 }, estilo: -2 (aguantar) a 2 (apurar), contra: { mazo: { matar: [cartas del rival], guardar: [cartas propias], recurso: [cartas propias], estilo } }, combos: [{ n, cartas, que }] } */
 export function compilar(motor, { hoja, combos, practica, base } = {}, rival = '') {
-  const S = { cartas: new Map(), combos: [], estilo: 0, inicial: new Map(), curva: new Map(), desde: new Map(), matar: [] }, h = hoja || {}, li = x => Array.isArray(x) ? x : [], pares = x => x && typeof x === 'object' && !Array.isArray(x) ? Object.entries(x) : [], nom = c => /^[A-Z0-9]+:\d+$/.test(c) ? motor.G.cardMap.get(motor.idDe(c))?.internalName : c, num = (x, a, b) => Math.max(a, Math.min(b, +x || 0));
+  const S = { cartas: new Map(), combos: [], elige: new Map(), estilo: 0, inicial: new Map(), curva: new Map(), desde: new Map(), matar: [] }, h = hoja || {}, li = x => Array.isArray(x) ? x : [], pares = x => x && typeof x === 'object' && !Array.isArray(x) ? Object.entries(x) : [], nom = c => /^[A-Z0-9]+:\d+$/.test(c) ? motor.G.cardMap.get(motor.idDe(c))?.internalName : c, tipo = n => motor.por.get(n)?.types || [], num = (x, a, b) => Math.max(a, Math.min(b, +x || 0));
   const suma = (c, a, b) => { const k = nom(c); if (!k) return; const x = S.cartas.get(k) || [0, 0]; S.cartas.set(k, [x[0] + a, x[1] + b]); };
   for (const d of [base, practica?.d]) for (const [c, x] of pares(d)) suma(c, num(x[0], -1, 1), num(x[1], -1, 1));
   for (const [c, n] of pares(h.clave)) suma(c, 0.08 * num(n, -2, 3), 0.15 * num(n, -2, 3)); for (const c of li(h.guardar)) suma(c, 0.3, 0); for (const c of li(h.recurso)) suma(c, -0.25, 0);
   for (const c of li(h.inicial)) if (nom(c)) S.inicial.set(nom(c), 0.35); for (const [m, l] of pares(h.curva)) for (const c of li(l)) { const k = nom(c); if (k) S.curva.set(k, (S.curva.get(k) || new Set()).add(+m)); } for (const [c, m] of pares(h.desde)) if (nom(c)) S.desde.set(nom(c), num(m, 1, 12));
   const x = h.contra?.[rival] || {}; S.estilo = num(num(h.estilo, -2, 2) + num(x.estilo, -2, 2), -3, 3); S.matar = li(x.matar).map(nom).filter(Boolean);
   for (const c of li(x.guardar)) suma(c, li(h.recurso).includes(c) ? 0.55 : 0.3, 0); for (const c of li(x.recurso)) suma(c, li(h.guardar).includes(c) ? -0.55 : -0.25, 0);
-  const ya = new Set(); for (const c of [...li(combos), ...li(h.combos)]) { const l = [...new Set(li(c.cartas).map(nom).filter(Boolean))].sort(); if (l.length < 2 || ya.has(String(l))) continue; ya.add(String(l)); S.combos.push([l, num(c.fuerza || 2, 1, 3) / 2]); } return S;
+  const ya = new Set(); for (const c of [...li(combos), ...li(h.combos)]) { const l = [...new Set(li(c.cartas).map(nom).filter(Boolean))].sort(); if (l.length < 2 || ya.has(String(l))) continue; ya.add(String(l)); S.combos.push({ l, f: num(c.fuerza || 2, 1, 3) / 2, mej: l.filter(n => tipo(n).includes('upgrade')), un: l.filter(n => tipo(n).includes('unit')) }); }
+  for (const [k, v] of pares(h.elige)) { const de = motor.por.get(nom(k))?.title, van = li(typeof v === 'string' ? [v] : v).map(nom).filter(Boolean); if (de && van.length) S.elige.set(de, new Set([...S.elige.get(de) || [], ...van])); } return S;
 }
 /* los dos lados, como los ve quien va a pensar por uno de ellos */
 export function saberDe(motor, l, datos, hojas = {}) { const S = { a: compilar(motor, hojas.a, datos.b.id), b: compilar(motor, hojas.b, datos.a.id) }; for (const k of S[l].matar) { const x = S[otro(l)].cartas.get(k) || [0, 0]; S[otro(l)].cartas.set(k, [x[0], x[1] + 0.35]); } return S; }
@@ -148,9 +162,12 @@ export class Cabeza {
   }
   /* algo sensato, sin pensarlo mucho: para lo que elige el otro en el medio de una jugada y para el primer intento propio */
   rapida(y, q) {
+    const van = q.de && this.S?.[y]?.elige.get(q.de);
     if (q.tipo === 'reparto') return repartos(q, u => this.carta(u), y)[0] || ['r', []]; if (q.tipo === 'nombre') return ['t', this.nombre(y, q)]; if (q.tipo === 'numero') return q.ops.at(-1).k; let m = null, v = -1e9;
     for (const o of q.ops) {
-      let x = 0.5; if (o.atras) x = -99; else if (o.fin) x = 0; else if (o.k[0] === 'b' || o.k[0] === 'p') x = /no haría nada/.test(o.t) ? -1 : 1; else if (o.k[0] === 'c') { const c = this.carta(o.k[1]), mio = (c?.controller || c?.owner)?.id === y; if (c?.isBase?.()) x = mio ? -3 : 2; else if (c?.isUnit?.() && /Arena/.test(c.zoneName || '')) x = (mio ? -1 : 1) * (c.getPower() + c.remainingHp) / 3; else if (c) x = 0.4 - this.lec.ficha(c).costo * 0.05; }
+      let x = 0.5; if (o.atras) x = -99; else if (o.fin) x = 0; else if (o.k[0] === 'b' || o.k[0] === 'p') x = /no haría nada/.test(o.t) ? -1 : 1; else if (o.k[0] === 'c') { const c = this.carta(o.k[1]), mio = (c?.controller || c?.owner)?.id === y; if (c?.isBase?.()) x = mio ? -3 : 2; else if (c?.isUnit?.() && /Arena/.test(c.zoneName || '')) x = (mio ? -1 : 1) * (c.getPower() + c.remainingHp) / 3; else if (c) x = 0.4 - this.lec.ficha(c).costo * 0.05; 
+        /* lo que dice la hoja: cuando esta carta pregunta, elegir aquella. En la mesa, solo unidades que aguanten */
+        if (van && mio && van.has(this.lec.ficha(c).i) && (!/Arena/.test(c.zoneName || '') || c.isUnit?.() && c.remainingHp > 2)) x += 5; }
       if (x > v) { v = x; m = o; }
     } return m.k;
   }
@@ -166,7 +183,8 @@ export class Cabeza {
       const z = LADOS.find(x => p.pregunta(x)); if (!z) break; const a = p.obligada(z); if (a) { p.aplicar(z, a); hechas.push([z, a, '', 1]); continue; } const q = p.pregunta(z); if (q.tipo === 'recurso') break; let k = null;
       if (z === y) { const op = this.opciones(q, y); k = ks[i] && vale(q, ks[i]) || this.rapida(y, q); puntos.push({ op, k }); i++; if (y === l && (k[0] === 'c' || k[0] === 'm' || k[0] === 'x')) (nuevas ||= []).push(k.at(-1)); } else k = this.rapida(z, q); p.aplicar(z, k); hechas.push([z, k, '']);
     }
-    const s = this.hoja(l, nuevas ? new Set([...sabe, ...nuevas]) : sabe, mano); const sigue = !s.fin && this.enAccion && p.mano === mano ? p.g.actionPhaseActivePlayer.id : ''; return { v: s.v, fin: s.fin, q: sigue && ks[0][0] === 'c' ? quieta(s) : '', sigue, hechas, puntos, ks: puntos.map((x, j) => j ? x.k : ks[0]) };
+    const s = this.hoja(l, nuevas ? new Set([...sabe, ...nuevas]) : sabe, mano); const sigue = !s.fin && this.enAccion && p.mano === mano ? p.g.actionPhaseActivePlayer.id : '';
+    if (sigue && ks[0][2] === 'Pass') { const c = valor(siCierra(s, +(y === l)), this.P, this.prom, this.S); s.v = y === l ? Math.min(s.v, c) : Math.max(s.v, c); } return { v: s.v, fin: s.fin, q: sigue && ks[0][0] === 'c' ? quieta(s) : '', sigue, hechas, puntos, ks: puntos.map((x, j) => j ? x.k : ks[0]) };
   }
   /* la mejor forma de hacer una jugada: prueba las otras opciones de cada elección, de a una. vuelve: cómo volver al punto de partida */
   mejor(y, k0, l, sabe, vuelve, tope) {
@@ -186,7 +204,14 @@ export class Cabeza {
   }
 
   /* lo que el agente del mazo recomienda para esta mano: qué bajar ahora y qué guardarse para más adelante */
-  conPlan(l, r) { const S = this.S?.[l], m = this.p.mano; if (!S || !S.curva.size && !S.desde.size) return r; for (const x of r) { const k = x.ks[0], c = k[0] === 'c' && this.carta(k[1]); if (!c || c.zoneName !== 'hand') continue; const i = this.lec.ficha(c).i; let d = 0; if (S.curva.get(i)?.has(m)) d += 0.22; if (S.desde.get(i) > m) d -= 0.45; if (d) x.v = mueve(x.v, d); } return r.sort((a, b) => b.v - a.v); }
+  conPlan(l, r) {
+    const S = this.S?.[l], m = this.p.mano; if (!S || !S.curva.size && !S.desde.size && !S.combos.length) return r; const un = S.combos.length ? this.p.jugador(l).getArenaUnits().map(c => this.lec.unidad(c)) : [];
+    for (const x of r) {
+      const k = x.ks[0], c = k[0] === 'c' && this.carta(k[1]); if (!c || c.zoneName !== 'hand') continue; const i = this.lec.ficha(c).i; let d = 0; if (S.curva.get(i)?.has(m)) d += 0.22; if (S.desde.get(i) > m) d -= 0.45; if (d) x.v = mueve(x.v, d);
+      /* con esta carta queda completo un combo: se mira a fondo aunque a primera vista parezca poco */
+      x.arma = S.combos.some(c => { if (!c.l.includes(i)) return false; const y = puestas(un, c); return !y.includes(i) && y.length === c.l.length - 1; });
+    } return r.sort((a, b) => b.v - a.v);
+  }
   inicio(l, mano) { const S = this.S?.[l]; if (!S?.inicial.size) return 0; let t = 0; for (const i of new Set(mano.map(c => c.f.i))) t += S.inicial.get(i) || 0; return t; }
 
   /* repite una jugada ya pensada, y lo que contestaría el rival, para que el motor escriba qué pasó en cada una */
@@ -201,7 +226,7 @@ export class Cabeza {
     try {
       this.esconder(l); this.promedio(l); m = g.marcar(); const vuelve = () => g.volver(m), r = this.conPlan(l, this.jugadas(l, l, sabe, vuelve, tope));
       if (hondo > 1 && r.length > 1 && !(r[0].fin && r[0].v === 1)) {
-        const van = r.slice(0, ancho), mano = p.mano; let baja = 0, n = 0; for (const x of van) { x.v0 = x.v; x.vs = []; }
+        const van = r.filter((x, i) => i < ancho || x.arma), mano = p.mano; let baja = 0, n = 0; for (const x of van) { x.v0 = x.v; x.vs = []; }
         /* cada muestra le inventa al rival otra mano posible */
         for (let k = 0; k < muestras; k++) {
           if (k) { if (hasta && performance.now() > hasta) break; g.volver(m); g.soltar(m); g.volver(fuera); this.esconder(l); m = g.marcar(); }
@@ -251,7 +276,7 @@ export function mover(mesa, cabeza, l, op, mira) {
    filas: [quién mira, la mesa como la veía, qué chance se daba]. Devuelve { a: { carta: [mano, mesa] }, b: … } */
 export function repasar(filas, gana, P, S, paso = 0.006, tope = 0.02) {
   const D = { a: {}, b: {} }, n = filas.length; if (!n || !gana) return D; const suma = (l, i, j, d) => { const x = D[l][i] ||= [0, 0]; x[j] += d; };
-  for (const [y, s, v] of filas) { const mal = (gana === y ? 1 : 0) - v, d = paso * mal * Math.min(1, 40 / n); for (const c of s.a.mano) suma(y, c.f.i, 0, d); for (const u of s.a.un) if (!u.f.tok) suma(y, u.f.i, 1, d); for (const u of s.b.un) if (!u.f.tok) suma(otro(y), u.f.i, 1, -d); }
+  for (const [y, s, v] of filas) { const mal = (gana === y ? 1 : 0) - creible(v), d = paso * mal * Math.min(1, 40 / n); for (const c of s.a.mano) suma(y, c.f.i, 0, d); for (const u of s.a.un) if (!u.f.tok) suma(y, u.f.i, 1, d); for (const u of s.b.un) if (!u.f.tok) suma(otro(y), u.f.i, 1, -d); }
   for (const l of LADOS) for (const [i, x] of Object.entries(D[l])) { x[0] = Math.max(-tope, Math.min(tope, x[0])); x[1] = Math.max(-tope, Math.min(tope, x[1])); if (Math.abs(x[0]) < 0.001 && Math.abs(x[1]) < 0.001) delete D[l][i]; else D[l][i] = x.map(z => Math.round(z * 1e4) / 1e4); } return D;
 }
 /* lo aprendido se guarda con el código de cada carta, que es como la nombra todo el Holocrón */
