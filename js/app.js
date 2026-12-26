@@ -141,7 +141,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('error', e => { if (e.target.dataset?.real !== undefined) e.target.remove(); }, true);
 
 /* el mismo número que CAJA en sw.js */
-const VERSION = 12, RECARGUE = 'holocron-recargue', Edicion = { nueva: 0, mire: 0, volvi: 0, toco: false };
+const VERSION = 13, RECARGUE = 'holocron-recargue', Edicion = { nueva: 0, mire: 0, volvi: 0, toco: false };
 $('.pie').insertAdjacentHTML('afterbegin', `<b>Versión ${VERSION}.</b> `);
 
 /* ---------- arranque ---------- */
@@ -149,7 +149,7 @@ $('.pie').insertAdjacentHTML('afterbegin', `<b>Versión ${VERSION}.</b> `);
   U.idea = 0; if (window.HOLOCRON_SEMILLA) memoria.semilla(window.HOLOCRON_SEMILLA); await memoria.arrancar();
   /* lo que llega con «Compartir» desde el celular */
   const q = new URLSearchParams(location.search), com = [q.get('u'), q.get('t'), q.get('n')].filter(Boolean).join(' ').match(/https:\/\/\S+/)?.[0]; if (com) { history.replaceState(null, '', location.pathname); const s = Replay.slugDe(com); location.hash = s ? 'traer' : 'hyperspace'; if (s) setTimeout(() => ACC.traer(), 200); U.compartido = com; }
-  ir(); setTimeout(() => { medirHoy(); medirConsejos(); }, 50); await Conexion.arrancar(); if (U.compartido) { const f = $('[data-f="dejar"] [name="u"]') || $('[data-f="traer"] [name="t"]', dlg); if (f) f.value = U.compartido; } setTimeout(releerSolo, 5000);
+  ir(); window.HOLOCRON_LISTO?.(); setTimeout(() => { medirHoy(); medirConsejos(); }, 50); await Conexion.arrancar(); if (U.compartido) { const f = $('[data-f="dejar"] [name="u"]') || $('[data-f="traer"] [name="t"]', dlg); if (f) f.value = U.compartido; } setTimeout(releerSolo, 5000);
   if (DONDE === 'app' && 'serviceWorker' in navigator && window.isSecureContext) await navigator.serviceWorker.register('sw.js').catch(() => { });
   if (sessionStorage.getItem(RECARGUE) === String(VERSION)) { sessionStorage.removeItem(RECARGUE); globo(`Listo: ya estás en la versión ${VERSION}.`); } Edicion.volvi = Date.now(); mirarVersion();
 })();

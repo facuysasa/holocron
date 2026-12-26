@@ -145,8 +145,8 @@ async function entregar(nombre, blob) {
 }
 function armarHoja() {
   const l = aProxiar(), pg = paginas(l), n = l.reduce((s, c) => s + c.x, 0); if (!n) return;
-  dialogo(`<h2>Tu hoja está lista</h2><p>${cant(n, 'copia', 'copias')} en ${cant(pg.length, 'hoja', 'hojas')} A4, a tamaño real y con guías para cortar.</p>
-    <div class="botones">${DONDE === 'app' ? btn(ic('imprimir') + 'Imprimir o guardar en PDF', 'imprimir', '', 'lleno') + btn(ic('bajar') + 'Descargar el archivo', 'bajarHoja') : btn(ic('bajar') + 'Descargar con los dibujos reales', 'bajarHoja', '', 'lleno')}${btn('Cerrar', 'cerrar', '', 'fino')}</div><p class="hecho" data-r hidden></p><div class="pliego">${pg.map(a4).join('')}</div>`, 'ancha');
+  dialogo(`<h2>Tu hoja está lista</h2><p>${cant(n, 'copia', 'copias')} en ${cant(pg.length, 'hoja', 'hojas')} A4, a tamaño real y con guías para cortar.${DONDE === 'app' ? ' Para la imprenta, mandá el Word y pedí que lo impriman al 100 %, sin ajustar a la página.' : ''}</p>
+    <div class="botones">${DONDE === 'app' ? btn(ic('bajar') + 'Descargar en Word', 'bajarWord', '', 'lleno') + btn(ic('imprimir') + 'Imprimir o guardar en PDF', 'imprimir') : btn(ic('bajar') + 'Descargar con los dibujos reales', 'bajarHoja', '', 'lleno')}${btn('Cerrar', 'cerrar', '', 'fino')}</div><p class="hecho" data-r hidden></p><div class="pliego">${pg.map(a4).join('')}</div>`, 'ancha');
 }
 /* imprime desde la misma página: así anda también en el celular */
 async function imprimirHoja(aviso) {
