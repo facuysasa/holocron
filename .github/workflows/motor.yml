@@ -1,0 +1,54 @@
+# Arma el motor del Dojo con el código abierto de Karabast, lo prueba y lo deja en dojo/motor.
+# No tiene horario: corre solo cuando alguien toca «Run workflow» en la pestaña Actions.
+name: Motor del Dojo
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: motor
+
+jobs:
+  armar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # la versión exacta del motor. Para usar otra se cambia acá, y la prueba dice si sigue andando
+      FORCETEKI: db1226603aa311ae8a66113ce0eb67d28b869dff
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Bajar el motor abierto
+        run: |
+          mkdir -p "$RUNNER_TEMP/forceteki" "$RUNNER_TEMP/paquetes" "$RUNNER_TEMP/nuevo"
+          curl -fsSL --retry 5 "https://codeload.github.com/SWU-Karabast/forceteki/tar.gz/$FORCETEKI" | tar xz --strip-components=1 -C "$RUNNER_TEMP/forceteki"
+          (cd "$RUNNER_TEMP/forceteki" && npm ci --ignore-scripts --no-audit --no-fund)
+          (cd "$RUNNER_TEMP/paquetes" && npm init -y > /dev/null && npm install --no-audit --no-fund esbuild@0.25.12 typescript@5.9.3)
+
+      - name: Preparar las cartas
+        run: |
+          mkdir -p "$RUNNER_TEMP/forceteki/test/json"
+          node dojo/receta/cartas.cjs "$RUNNER_TEMP/forceteki"
+          node dojo/receta/recortar.mjs "$RUNNER_TEMP/forceteki/test/json" "$RUNNER_TEMP/nuevo/cartas.json"
+
+      - name: Armarlo
+        run: node dojo/receta/armar.mjs "$RUNNER_TEMP/forceteki" "$RUNNER_TEMP/nuevo/motor.mjs" "$RUNNER_TEMP/paquetes"
+
+      - name: Probarlo
+        run: node dojo/receta/probar.mjs "$RUNNER_TEMP/nuevo" "$FORCETEKI"
+
+      - name: Guardarlo
+        run: |
+          mkdir -p dojo/motor
+          cp "$RUNNER_TEMP/forceteki/LICENSE" dojo/motor/LICENCIA
+          cp "$RUNNER_TEMP/nuevo/motor.mjs" "$RUNNER_TEMP/nuevo/cartas.json" "$RUNNER_TEMP/nuevo/version.json" dojo/motor/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dojo/motor
+          if git diff --cached --quiet; then echo "Ya estaba igual"; else git commit -m "Dojo: motor de reglas y datos de las cartas" && git push; fi
