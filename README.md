@@ -9,6 +9,7 @@ Página: https://facuysasa.github.io/holocron/
 - **Mis mazos**: de cada uno, cuánto se lo conoce y qué tan bueno es, con las partidas en que se basa cada número.
 - **Tu mazo contra cada rival**: cómo ganarle, de qué cartas cuidarse, el side y una partida ganada y una perdida, mano por mano.
 - **Consejos que se miden solos**: cada uno sale con un pronóstico, y la app revisa en tus partidas si lo aplicaste y si funcionó.
+- **Dojo**: una mesa con las reglas completas para jugar contra una IA que maneja el mazo rival como lo escribió su agente, o para enfrentar a dos agentes y leer qué aprendieron.
 - **Combos**: busca en cada partida las cartas que juntas hacen algo que solas no pueden.
 - **Chat, reporte del día, mazos nuevos, cartas que te faltan** y hoja de proxies en tamaño real.
 
@@ -17,6 +18,7 @@ Página: https://facuysasa.github.io/holocron/
 | Parte | Qué es |
 |---|---|
 | Esta carpeta | La app. HTML, CSS y JavaScript sin nada que instalar ni compilar |
+| `dojo/` | La mesa y la IA. `dojo/motor` es una copia modificada del motor abierto de [Karabast](https://github.com/SWU-Karabast/forceteki), licencia MIT; `dojo/receta` dice cómo se arma |
 | `grok/base.sql` | La memoria compartida, para un proyecto gratis de [Supabase](https://supabase.com) |
 | `grok/holocron.mjs` | La herramienta con la que los agentes leen y escriben. Necesita Node 18 o más nuevo |
 | `grok/CONTRATO.md` | Las reglas de trabajo de los agentes |
