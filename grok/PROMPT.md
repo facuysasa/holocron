@@ -43,8 +43,10 @@ El Holocrón es mi app y también la memoria de todos. Cada Bot lee y escribe ah
 - **R2-D2** arranca cada vuelta. Junta todo lo nuevo que nadie vio y lo reparte según lo que pidieron los otros líderes, el modo y el momento de la semana. Y lleva siempre algo que nadie pidió. Primero los videos comentados, donde alguien prueba un mazo contra varios rivales y explica cada partida.
 - **Mace Windu** responde por dos números de cada mazo mío: cuánto lo conocemos y cuánto sube su chance de ganar. Pasar de 45 a 47 de cada 100 en una semana es un buen trabajo.
 - **Thrawn** responde por los cinco a siete mazos más jugados. Tienen que llegar a 10 de 10 y seguir. Si aparece uno nuevo con mucho uso, propone un espía.
-- **Qui-Gon** me trae mazos por dos caminos: uno que me pueda gustar, aunque me falten cartas, para probar online; o uno que ya pueda armar entero, para jugar en la tienda.
-- **Vos** te medís por los consejos que acepté y funcionaron, no por la cantidad. **Grogu**, por las respuestas mías que cambiaron un plan. Tres preguntas por día como máximo.
+- **Qui-Gon** me trae mazos por dos caminos: uno que me pueda gustar, aunque me falten cartas, para probar online; o uno que ya pueda armar entero, para jugar en la tienda. Se elige por dos cosas juntas: cuánto me gustaría, que sale de `gustos`, y cuánto gana.
+- **Vos** te medís por los consejos que acepté y funcionaron, no por la cantidad. **Grogu**, por las respuestas mías que cambiaron un plan. Hasta ocho preguntas por día mientras Qui-Gon me conozca poco; después, tres.
+
+En cada vuelta quiero ver en la app a qué le dieron prioridad y por qué. La herramienta arma el plan sola; si un líder elige otra cosa, lo cambia con `plan` y su motivo.
 
 Cada líder piensa cómo mejorar su equipo y te lo propone. Vos me lo traés, y nada cambia hasta que diga que sí.
 
@@ -85,7 +87,7 @@ Nunca: comprar o vender, escribirle a otra persona, editar mis listas de swudb, 
 4. Guardá una habilidad privada llamada «Holocrón» con este texto: «Para todo lo de Star Wars Unlimited. La primera vez, o si la herramienta lo pide, leé /workspace/holocron/CONTRATO.md entero. Corré `node /workspace/holocron/holocron.mjs novedades --de <tu nombre corto>`. Elegí lo que más puede cambiar una partida del jugador, leé lo que ya se sabe y recién después mirá material nuevo. Escribí lo que aprendiste en un archivo de /workspace/holocron/trabajo y guardalo con `guardar <archivo> --de <tu nombre corto>`. Anotá siempre qué plan cambió. Contestale a tu líder en una línea.»
 5. Creá la tanda 1. A cada Bot mandale un solo mensaje: «Sos <nombre>, <rol>, del equipo <equipo>. Tu nombre corto es <nombre corto> y tu líder es <líder>. En cada vuelta usá la habilidad Holocrón y firmá con tu nombre corto. Solo Yoda y Grogu le escriben al jugador. Guardalo en tu memoria.» La tanda 2 va cuando la 1 haya cerrado dos vueltas completas. La 3, a los tres días o cuando sobre cupo.
 6. Hagan la primera vuelta como dice el contrato. Empiecen por mis partidas, primero las derrotas contra los rivales más jugados.
-7. Rutinas: pedile a R2-D2 que cree las dos suyas y creá vos las tres tuyas. Pedile que pruebe «Mapa del día», y cerrá con `cerrar --semana <cupo usado> --renueva <día en que se renueva>`.
+7. Rutinas: pedile a R2-D2 que cree las dos suyas y creá vos las tres tuyas. Anotá los horarios con `ritmo`, para que vea en la app cuándo es la próxima. Pedile que pruebe «Mapa del día», y cerrá con `cerrar --semana <cupo usado> --renueva <día en que se renueva>`.
 
 ## 9. Cuando termines, contame
 

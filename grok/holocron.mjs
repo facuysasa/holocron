@@ -94,7 +94,7 @@ async function subir(l) {
 }
 
 /* ---------- la calculadora: los módulos de la app, corriendo acá ---------- */
-const MODULOS = ['cartas-base', 'meta', 'partidas', 'nucleo', 'memoria', 'cartas', 'swudb', 'cuentas', 'equipo', 'replay', 'aprender', 'mazo', 'cruce', 'vistas', 'hyper', 'chat', 'conexion'];
+const MODULOS = ['cartas-base', 'rasgos', 'meta', 'partidas', 'nucleo', 'memoria', 'cartas', 'swudb', 'cuentas', 'equipo', 'replay', 'aprender', 'mazo', 'cruce', 'gustos', 'vistas', 'hyper', 'vueltas', 'chat', 'conexion'];
 async function modulos() {
   const sitio = OP.sitio || C.sitio || SITIO; if (!/^https?:/.test(sitio)) return path.join(sitio, 'js');
   const dir = en('app', 'js'), marca = en('app', 'version.txt'); let [ver, visto] = ['', 0]; try { [ver, visto] = fs.readFileSync(marca, 'utf8').split('|'); } catch { }
@@ -109,7 +109,7 @@ async function modulos() {
   return dir;
 }
 let T = null, ctx = null;
-const PIEZAS = 'doc docs poner memoria objeto lista_ texto nro num cien signo cant unirY corta larga cuando hoy ahora fecha elDia diasDesde sumarDias hora llano segura uno carta nombreCarta colorBase leerLista cuantas TIPO meta metaLocal DEL_META RIVALES masJugados mazo misMazos esMio partidas partida partidasDe ladoDe jugue otroLado quienEs PUBLICO nombreCorto bueno buenoLocal cruceDe conoce ganancia mias top8 ficha ejemplo versiones versionDe enTusManos semana medirHoy cuesta numeros curva EVIDENCIA NIVEL AGENTES EQUIPOS JEFES agente plantel espias hablaCon modo MODOS principal primeros golpes raro frase combo combos combosDe salio cuentaCombo estadoCombo sinExplicar claveRaro seguimiento medirConsejos seVe aplico pronostico consejos preguntas propuestas decision respuesta dondeTrabajar aCiegas prioridad fuentesDe candidatos vistos enCola pedidos atencion mensajes esperando informe Replay Swudb guardarLista paraGuardar coleccion buscadas aProxiar loQueTengo tengo'.split(' ');
+const PIEZAS = 'doc docs poner memoria objeto lista_ texto nro num cien signo cant unirY minus corta larga cuando hoy ahora fecha elDia diasDesde sumarDias hora llano segura uno carta nombreCarta colorBase leerLista cuantas TIPO meta metaLocal DEL_META RIVALES masJugados mazo misMazos esMio partidas partida partidasDe ladoDe jugue otroLado quienEs PUBLICO nombreCorto bueno buenoLocal cruceDe conoce ganancia mias top8 ficha ejemplo versiones versionDe enTusManos semana medirHoy cuesta numeros curva EVIDENCIA NIVEL AGENTES EQUIPOS JEFES agente plantel espias hablaCon modo MODOS principal golpes raro frase combo combos combosDe salio cuentaCombo estadoCombo sinExplicar claveRaro seguimiento medirConsejos seVe aplico pronostico consejos preguntas propuestas decision respuesta dondeTrabajar aCiegas prioridad fuentesDe candidatos gustos gustaria perfil porQueEs paraVos conocerte preguntasPorDia TIENTA ESTILOS DINAMICAS TOPES VOTO personaje apodo gente losQue nombreGusto vistos enCola pedidos atencion mensajes esperando vueltas planear trabajos resumen agenda proximas sinEstudiar haceRato enCuanto DEJA ritmo enMinutos hechoDe informe Replay Swudb guardarLista paraGuardar coleccion buscadas aProxiar loQueTengo tengo'.split(' ');
 async function motor() {
   if (T) return T; const dir = await modulos(), nada = () => { };
   ctx = vm.createContext({
@@ -174,7 +174,7 @@ const FORMAS = {
     ej: ['combo/ejemplo', { n: 'Gungi que no para', que: 'Pega varias veces en la misma mano.', mazo: 'lukeR', cartas: ['HMW:166', 'LOF:138'], pasos: ['Ponele Sith Holocron a Gungi.', 'Atacá y elegí hacerle 2 de daño a él mismo.'], por: ['Gungi se vuelve a preparar cuando recibe daño, si descartás una carta.'], senal: [{ t: 'repite', c: 'HMW:166' }], estado: 'explicado', de: 'lukeR' }] },
   consejo: { que: 'Una propuesta de Yoda para el jugador. Lleva un pronóstico y una señal, y la app mide sola si se cumplió.', campos: { '!t': [es.texto(400), 'la propuesta, con la voz de Yoda'], '!por': [es.texto(700), 'en qué se basa, con números'], cert: CERT, mazo: [es.mio, 'qué mazo'], rival: [es.rival, 'si vale solo contra uno'], pron: [es.forma({ '!de': [es.numero(0, 100)], '!a': [es.numero(0, 100)], '!n': [es.numero(3, 60)] }), 'cuánto gana hoy de cada 100, cuánto debería ganar y en cuántas partidas se mide: {"de":44,"a":50,"n":8}'], senal: [SENAL, 'cómo se ve en una partida que lo aplicó: {"t":"lider","desde":5}, {"t":"baja","c":"HMW:166","hasta":3}, {"t":"nobaja","c":…,"antes":5}, {"t":"combo","id":…}, {"t":"mazo","mazo":"lukeR"}, {"t":"lista","con":"2 HMW:166","sin":"LOF:138"}, {"t":"inicia"}. Tiene que ser algo que se decide, nunca un resultado'], mide: [es.texto(300), 'si no se puede ver en una partida, qué le vas a preguntar'], enlaces: ENLACES, de: DE, cierre: [es.forma({ '!f': [es.fecha], '!t': [es.texto(500)] }), 'cuando terminó de medirse: qué pasó y qué se corrigió'], cierra: CIERRA, f: F },
     ej: ['consejo/ejemplo', { t: 'Guardar a tu líder una mano más, contra Lando debes.', por: 'Perdiste las ocho que jugaste, y en todas lo desplegaste en la mano 4. Nunca probaste esperar.', cert: 'estimacion', mazo: 'obiwan', rival: 'lando', pron: { de: 44, a: 50, n: 8 }, senal: { t: 'lider', desde: 5 }, enlaces: [{ u: 'cruce/obiwan/lando', t: 'Ver el plan' }] }] },
-  pregunta: { que: 'Una duda para el jugador, que hace Grogu. Tres por día como máximo.', campos: { '!t': [es.texto(500), 'la pregunta, corta'], '!de': [es.agente, 'de parte de quién'], op: [es.varios(es.texto(60), 5), 'respuestas para tocar'], nota: [es.texto(400), 'por qué importa'], libre: [es.si, 'true si también puede escribir'], orden: [es.numero(0, 9), '0 va primero'], combo: [x => T.combo(x) ? '' : `no existe el combo «${x}»`, 'si pregunta por un combo: su «sí» lo confirma'], partida: [x => T.partida(x) ? '' : `no está la partida «${x}»`, 'si pregunta por una partida'], mano: [es.numero(1, 30), 'y por qué mano'], src: [es.texto(60), 'informe de donde sale'], f: F },
+  pregunta: { que: 'Una duda para el jugador, que hace Grogu. Hasta ocho por día mientras Qui-Gon lo conoce menos de 7 de 10; después, tres.', campos: { '!t': [es.texto(500), 'la pregunta, corta'], '!de': [es.agente, 'de parte de quién'], op: [es.varios(es.texto(60), 5), 'respuestas para tocar'], nota: [es.texto(400), 'por qué importa'], libre: [es.si, 'true si también puede escribir'], orden: [es.numero(0, 9), '0 va primero'], combo: [x => T.combo(x) ? '' : `no existe el combo «${x}»`, 'si pregunta por un combo: su «sí» lo confirma'], partida: [x => T.partida(x) ? '' : `no está la partida «${x}»`, 'si pregunta por una partida'], mano: [es.numero(1, 30), 'y por qué mano'], src: [es.texto(60), 'informe de donde sale'], f: F },
     ej: ['pregunta/ejemplo', { t: '¿Por qué no desplegaste a tu líder en la mano 5?', de: 'obiwan', op: ['Esperaba otra carta', 'Se me pasó', 'Tenía miedo de perderlo'], nota: 'Con eso sé si el consejo está mal o si faltó la carta.', libre: true }] },
   propuesta: { que: 'Un cambio en el propio sistema: un agente nuevo, otra frecuencia, otra tarea. Nada cambia sin el sí del jugador.', campos: { '!t': [es.texto(200), 'el cambio'], '!de': DE, '!m': [es.texto(500), 'el motivo, con números'], c: [es.texto(160), 'cuánto cuesta'], cierra: CIERRA, f: F },
     ej: ['propuesta/ejemplo', { t: 'Sumar un espía de Mace rojo', de: 'thrawn', m: 'Es 5,6 de cada 100 rivales y tu Obi-Wan le ganó 2 de 10.', c: 'Unos quince videos por semana del cupo que hoy sobra.' }] },
@@ -194,6 +194,8 @@ const FORMAS = {
     ej: ['atendido/ejemplo', { estado: 'listo', por: 'bb8', res: 'Muestra el side correcto contra Lando.', para: ['obiwan'] }] },
   nuevo: { clave: 'nuevo/<mazo>', que: 'Un mazo que Anakin propone probar. El mazo tiene que existir: si no está entre los del meta, primero guardá «rival/…» y su lista en «mazo/…».', campos: { '!por': [es.texto(500), 'por qué le puede gustar a este jugador'], '!lista': [es.enlace, 'dónde está la lista'], de: [es.texto(60), 'qué sitio es: swudb, Melee…'], puesto: [es.texto(120), 'cómo le fue'], videos: [es.varios(es.forma({ '!u': [es.enlace], '!t': [es.texto(120)], c: [es.texto(80)], f: [es.fecha], min: [es.numero(0, 900)] }), 6), 'videos: [{"u":"https://…","t":"título","c":"canal","f":"2026-12-20","min":42}]'], f: F },
     ej: ['nuevo/mando', { por: 'Te gustan las unidades que crecen, y este no para de sumar.', lista: 'https://swudb.com/deck/IjsFEcLcUKuCf', de: 'swudb', puesto: 'Lista de una guía del 19/12', videos: [{ u: 'https://www.youtube.com/watch?v=7e8BPSOeyCA', t: 'La guía contra el meta', c: 'Pineapplez TCG', f: '2026-12-20', min: 42 }] }] },
+  gusto: { clave: 'gusto/<estilo, dinamica, personaje o mazo>-<cuál>', que: 'Lo que le gusta o no al jugador, cuando lo cuenta en Grok o lo deduce Ahsoka. Lo que marca en la app entra solo y manda sobre esto.', campos: { '!t': [es.uno('estilo', 'dinamica', 'personaje', 'mazo'), 'de qué clase es'], '!q': [es.texto(60), 'cuál: un estilo (combo, mid, aggro, control), una dinámica de las que muestra «gustos», el nombre del personaje como en su carta, o el nombre corto de un mazo'], v: [es.numero(-1, 2), '2 le encanta, 1 le gusta, 0 le da igual, -1 no le gusta'], dijo: [es.texto(400), 'sus palabras, tal cual, si lo dijo'], cuanto: [es.numero(0, 100), 'solo para un mazo: cuánto cree Ahsoka que le gustaría, de 0 a 100. La app lo promedia con su propia cuenta'], estilo: [es.uno('combo', 'mid', 'aggro', 'control'), 'solo para un mazo: qué estilo es, después de verlo jugar'], por: [es.texto(300), 'por qué, en una frase que lo nombre a él: qué momento va a disfrutar o lo va a aburrir'], de: DE, cierra: CIERRA, f: F },
+    ej: ['gusto/mazo-talzinV', { t: 'mazo', q: 'talzinV', cuanto: 72, estilo: 'aggro', por: 'Llena la mesa rápido y crece con cada baja, como su Wedge.', de: 'ahsoka' }] },
   mazo: { clave: 'mazo/<rival>', que: 'La lista de un rival. Las del jugador se leen solas con «swudb».', campos: { b: [es.carta, 'la base'], '!m': [es.lista, 'el mazo: «3 HMW:166,2 LOF:138»'], s: [es.lista, 'el side'], v: [es.numero(1, 9999)], f: F, de: DE, nombre: [es.texto(80)], hist: [Array.isArray], leido: [es.fecha] },
     ej: ['mazo/lando', { b: 'LOF:21', m: '3 HMW:166,2 LOF:138', f: '2026-12-20' }] },
   rival: { clave: 'rival/<nombre corto nuevo>', que: 'Un mazo del meta que la app no conocía. «meta» los suma solo; a mano, para un candidato de Anakin.', campos: { '!n': [es.texto(60), 'líder y color de la base: «Sidious verde»'], '!l': [es.carta, 'el líder'], '!c': [es.uno('azul', 'verde', 'rojo', 'amarillo', 'gris'), 'color de la base; gris si no tiene'], b: [es.carta, 'la base más usada'], uso: [es.numero(0, 100), 'cuántos de cada 100 rivales'] },
@@ -207,10 +209,18 @@ const FORMAS = {
   sistema: { clave: 'sistema/nombres', que: 'De quién es cada carpeta de la biblioteca vieja, para no mezclar lo aprendido.', campos: null, ej: ['sistema/nombres', { lando: 'lando', matematica: 'obiwan' }] }
 };
 /* estos los escriben las órdenes, no «guardar» */
-const CON_ORDEN = { partida: 'traer', cartas: 'cartas', medida: 'cerrar', medicion: 'cerrar' };
-const SUMA_FECHA = ['decision', 'respuesta', 'aprende', 'visto', 'cruce', 'combo', 'consejo', 'pregunta', 'propuesta', 'mensaje', 'atendido', 'nuevo', 'aviso', 'informe', 'agente'];
+const CON_ORDEN = { partida: 'traer', cartas: 'cartas', medida: 'cerrar', medicion: 'cerrar', vuelta: 'plan' };
+const SUMA_FECHA = ['decision', 'respuesta', 'aprende', 'visto', 'cruce', 'combo', 'consejo', 'pregunta', 'propuesta', 'mensaje', 'atendido', 'nuevo', 'aviso', 'informe', 'agente', 'gusto'];
 const nuevoId = () => Date.now().toString(36) + crypto.randomBytes(2).toString('hex');
-const ahoraLocal = () => { const d = new Date(), z = n => String(n).padStart(2, '0'), m = -d.getTimezoneOffset(), a = Math.abs(m); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}${m < 0 ? '-' : '+'}${z(Math.floor(a / 60))}:${z(a % 60)}`; };
+const ahoraLocal = (d = new Date()) => { const z = n => String(n).padStart(2, '0'), m = -d.getTimezoneOffset(), a = Math.abs(m); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}${m < 0 ? '-' : '+'}${z(Math.floor(a / 60))}:${z(a % 60)}`; };
+
+/* un gusto se guarda siempre con el mismo nombre, para no tener dos veces el mismo */
+function claveGusto(id, v) {
+  const m = id.match(/^(estilo|dinamica|personaje|mazo)-(.+)$/), t = v.t || m?.[1], q = v.q || (t !== 'personaje' && m?.[2]) || '', d = T.doc('ajuste/gustos'); if (!t || !q) return { mal: 'lleva «t» (estilo, dinamica, personaje o mazo) y «q» (cuál)' };
+  const n = t === 'personaje' ? T.personaje(q) : q, no = { estilo: () => !T.ESTILOS[n] && `«${n}» no es un estilo. Son: ${Object.keys(T.ESTILOS).join(', ')}`, dinamica: () => !T.DINAMICAS[n] && `«${n}» no es una dinámica. Son: ${Object.keys(T.DINAMICAS).join(', ')}`, mazo: () => es.mazo(n), personaje: () => { if (T.gente().has(n)) return ''; const l = [...T.gente().keys()].filter(x => T.llano(n).split(' ').some(p => p.length > 2 && T.llano(x).includes(p))).slice(0, 6); return `no hay ningún personaje «${n}»${l.length ? `. ¿Es ${l.join(', ')}?` : '. Va como en su carta, en inglés'}`; } }[t]; if (!no) return { mal: '«t» tiene que ser estilo, dinamica, personaje o mazo' };
+  const e = no(); if (e) return { mal: e }; if (v.v != null && d?.[t]?.[n] != null) return { mal: `en la app ya marcó «${T.VOTO[d[t][n]]}», y manda eso. Si cambió de idea, pasale el botón «gustos» para que lo toque` }; if (t !== 'mazo' && v.v == null) return { mal: 'falta «v»: 2 le encanta, 1 le gusta, 0 le da igual, -1 no le gusta' }; if (t === 'mazo' && v.v != null && !v.dijo) return { mal: 'sin sus palabras en «dijo», para un mazo va «cuanto», de 0 a 100, y no «v»' };
+  return { id: `${t}-${t === 'personaje' ? T.llano(n).replace(/ /g, '-') : n}`, v: { ...v, t, q: n } };
+}
 
 /* revisa un documento y lo deja listo. Lo que no nombrás queda como estaba; null saca un campo */
 function preparar(k, v) {
@@ -218,6 +228,7 @@ function preparar(k, v) {
   if (DEL_JUGADOR.includes(tipo)) return { mal: [`«${tipo}/…» lo escribe el jugador desde la app`] };
   if (CON_ORDEN[tipo]) return { mal: [`«${tipo}/…» lo escribe la orden «${CON_ORDEN[tipo]}»`] };
   if (!forma) return { mal: [`no hay documentos «${tipo}/…». Hay: ${Object.keys(FORMAS).join(', ')}`] };
+  if (tipo === 'gusto' && T.objeto(v)) { const g = claveGusto(resto.join('/'), v); if (g.mal) return { mal: [g.mal] }; v = g.v; resto.splice(0, 9, g.id); k = 'gusto/' + g.id; }
   if (resto.at(-1) === '+') { resto[resto.length - 1] = nuevoId(); k = [tipo, ...resto].join('/'); }
   if (es.clave(k)) return { mal: ['la clave solo lleva letras sin tilde, números, punto, guion y barra'] };
   const a = T.doc(k); if (v === null) return a ? { k, v: null, mal, avisos: ['queda oculto, y la versión anterior en la historia'] } : { mal: ['no existe'] };
@@ -243,7 +254,7 @@ function preparar(k, v) {
     if (tipo === 'decision' && !['consejo/' + i, 'propuesta/' + i, 'aviso/' + i, i.replace(/^combo-/, 'combo/'), i.replace(/^nuevo-/, 'nuevo/')].some(x => T.objeto(T.doc(x)))) mal.push(`no existe ningún consejo, propuesta, combo ni mazo nuevo «${i}»`);
   }
   if (tipo === 'agente' && !d.eq && !esAgente(resto[0])) mal.push('un agente nuevo lleva nombre («n») y equipo («eq»)');
-  if (tipo === 'pregunta' && !a && !OP.igual) { const n = T.docs('pregunta').filter(([, p]) => T.objeto(p) && T.elDia(p.f) === T.hoy()).length; if (n >= 3) mal.push('Grogu ya hizo tres preguntas hoy. Guardala para mañana, o juntala con otra'); }
+  if (tipo === 'pregunta' && !a && !OP.igual) { const n = T.docs('pregunta').filter(([, p]) => T.objeto(p) && T.elDia(p.f) === T.hoy()).length; if (n >= T.preguntasPorDia()) mal.push(`Grogu ya hizo ${n} preguntas hoy. Guardala para mañana, o juntala con otra`); }
   if (!mal.length) {
     if (tipo === 'combo') { const r = T.cuentaCombo(d), n = r.si.length; avisos.push(n ? `con esa señal lo encuentro en ${n} de ${r.n} partidas: ${r.si.slice(0, 5).map(x => `${x.g.id} mano ${x.m.map(z => z.m).join(' y ')}`).join(', ')}` : `con esa señal no lo encuentro en ninguna de las ${r.n} partidas guardadas. Revisala, salvo que todavía nadie lo haya jugado grabado`); if (d.estado === 'confirmado' && T.decision('combo-' + resto.join('/')).v !== 'si') mal.push('«confirmado» solo va si el jugador dijo que sí. Mientras tanto, «explicado»'); }
     if (tipo === 'consejo') { if (!d.senal && !d.mide) mal.push('lleva «senal», o «mide» si no se puede ver en una partida'); if (d.senal && !d.pron) mal.push('una señal sin pronóstico no se puede medir: falta «pron»'); if (d.senal && d.pron && !mal.length) avisos.push(antesDe(d)); if (d.pron && d.pron.a - d.pron.de > 12) avisos.push('subir más de 12 de cada 100 con un solo consejo es muy raro: ¿seguro?'); }
@@ -302,6 +313,10 @@ function listaDe(id) {
   const z = T.numeros(T.leerLista(m.m), m); if (z) di(`\nMatemática: costo medio ${T.num(z.costo, 2)}. ${z.uno} unidades se pueden bajar en la mano 1: aparece alguna en ${pc(z.mano)} de cada 100 manos, y en ${pc(z.cambio)} si cambia la mala. ${z.U} unidades, ${z.E} eventos, ${z.G} mejoras.`);
 }
 
+/* las razones de la app vienen listas para la pantalla */
+const limpio = h => T.texto(h, 600).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const gustaT = x => `le gustaría ${Math.round(x.g.v)} de 100${x.g.por.length ? ` (${x.g.por.slice(0, 3).map(r => limpio(r.t)).join('; ')})` : ''}`;
+
 /* ---------- qué hay para hacer ---------- */
 const cerradas = () => { const s = new Set(); for (const d of Object.values(M.docs)) for (const k of T.lista_(d.v?.cierra)) s.add(k); return s; };
 const recorte = (t, n = 160) => { t = T.texto(t, 5000).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -322,11 +337,14 @@ function pendientes() {
   va('PIDIÓ ESTUDIAR UN CRUCE', ['windu', 'thrawn'], T.docs('pedido').filter(([id, p]) => T.objeto(p) && p.tipo === 'cruce' && !['listo', 'nada'].includes(T.atencion(id).estado)).map(([id, p]) => [`pedido/${id}: ${T.mazo(p.mazo)?.n} contra ${T.mazo(p.rival)?.n}`, p.mazo]), 'pasalo por el dojo y guardá «cruce/…» y «atendido/…»');
   va('TERMINÓ DE MEDIRSE', ['yoda', 'windu'], [...cj].map(([id, c]) => [id, c, T.seguimiento(id)]).filter(([, c, s]) => s?.x && ['bien', 'medio', 'mal'].includes(s.estado) && !c.cierre).map(([id, c, s]) => [`consejo/${id}: «${recorte(c.t)}» Aplicado en ${s.si.length}, ganó ${s.g}. Antes, ${s.antes.g} de ${s.antes.n}. ${T.pronostico(c)} ${{ bien: 'Se cumplió', medio: 'Mejoró, pero menos de lo dicho', mal: 'No se cumplió' }[s.estado]}${s.firme ? '' : ', y todavía puede ser suerte'}. Partidas: ${s.ids.join(', ')}`, s.de]), 'mirá esas partidas, corregí el «cruce» y agregale al consejo "cierre":{"f":…,"t":"qué se corrigió"}');
   va('ACEPTÓ UN CONSEJO Y NO LO APLICA', ['grogu'], [...cj].map(([id, c]) => [id, c, T.seguimiento(id)]).filter(([, c, s]) => s?.estado === 'sin' && s.jugadas >= 5 && !c.cierre).map(([id, c, s]) => [`consejo/${id}: «${recorte(c.t)}» Jugó ${s.jugadas} desde entonces`, s.de]), 'preguntale qué lo frena, o cambiá el consejo por algo que se pueda hacer');
-  const imp = g => { const o = T.quienEs(g[T.otroLado(g.yo)]).id; return (T.meta().uso[o] || .5) * (g.gana === g.yo ? 1 : 1.6) * .5 ** (T.diasDesde(g.f) / 30); }, sinVer = T.partidas().filter(g => g.yo && !ya.has('partida/' + g.id) && !T.objeto(T.doc('visto/' + g.id))).sort((a, b) => imp(b) - imp(a));
+  const sinVer = T.sinEstudiar();
   va('JUGÓ Y NADIE LO ESTUDIÓ', ['bb8', 'windu'], sinVer.slice(0, OP.todo ? 400 : 12).map(g => { const m = mio.find(i => T.jugue(g, i)); return [`${g.id}, ${T.corta(g.h || g.f)}: ${quienJuega(g[g.yo])} contra ${quienJuega(g[T.otroLado(g.yo)])}, ${g.gana === g.yo ? 'ganó' : 'perdió'} en ${g.r.length} manos`, m]; }), 'leelas con «partida <código>». Al terminar: «visto/<código>» de tipo partida, y un «aprende» si dejó algo. Van primero las que más enseñan', sinVer.length);
   va('PASÓ ALGO RARO Y NADIE LO EXPLICÓ', ['jocasta', 'bb8'], [...mio, ...T.espias()].flatMap(id => T.sinExplicar(id).slice(0, OP.todo ? 40 : 4).map(({ g, z }) => [`${T.mazo(id).n}, ${g.id}, mano ${z.m}: ${T.frase(z)}`, id])), 'leé la mano y el texto de las cartas con «carta». Si lo entendés, guardá un «combo»; si no, una «pregunta» para que la haga Grogu');
   const des = T.sumarDias(T.hoy(), -21);
   va('SE APRENDIÓ Y NO CAMBIÓ NINGÚN PLAN', ['huyang'], T.docs('aprende').filter(([, a]) => T.objeto(a) && a.t && a.f && T.elDia(a.f) >= des && !T.lista_(a.cambio).length && (a.mazo || a.rival)).map(([id, a]) => [`aprende/${id}, de ${a.de}: ${recorte(a.t)}`, a.mazo || a.rival]), 'llevalo al «cruce», al «combo» o a la lista, y agregale "cambio":["…"]');
+  const g = T.conocerte(), hoy = T.docs('pregunta').filter(([, p]) => T.objeto(p) && T.elDia(p.f) === T.hoy()).length;
+  if (g.nota < 7) va('QUI-GON TODAVÍA LO CONOCE POCO', ['quigon', 'ahsoka', 'grogu'], [[`Lo conoce ${T.num(g.nota)} de 10: contestó ${T.unirY(Object.entries(T.TOPES).map(([t, [n, , q]]) => `${Math.min(n, g.n[t])} de ${n} ${q}`))}. Hoy Grogu le puede hacer ${Math.max(0, T.preguntasPorDia() - hoy)} preguntas más`]], 'las rápidas («¿te gusta Grit?», «¿jugarías Talzin verde?») ya se las hace la app sola. Preguntale lo que la app no puede: qué partida disfrutó, qué lo aburre, qué jugada quiere repetir. De parte de ahsoka, con «pregunta/…». Lo que cuente, guardalo en «gusto/…»');
+  va('AHSOKA NO DIJO CUÁNTO LE GUSTARÍA', ['ahsoka', 'anakin'], T.paraVos().filter(x => T.doc('gusto/mazo-' + x.id)?.cuanto == null && !T.decision('nuevo-' + x.id).v).slice(0, OP.todo ? 40 : 5).map(x => [`${T.mazo(x.id).n} (${x.id}): gana ${pc(x.b.ev)}. La app calcula que le gustaría ${Math.round(x.g.v)} de 100${x.g.por.length ? `: ${limpio(x.g.por[0].t)}` : ', sin saber por qué'}`]), 'miralo jugar pensando en él, y guardá «gusto/mazo-<id>» con "cuanto", "estilo" y "por"');
   const v = T.doc('meta/actual')?.hasta || ''; if (T.diasDesde(v) > 2) va('EL META ESTÁ VIEJO', ['k2so'], [[v ? `los números llegan hasta el ${T.corta(v)}` : 'son los de fábrica']], 'corré «meta»');
   return S;
 }
@@ -348,7 +366,33 @@ function prioridades() {
   const mio = T.misMazos().map(id => [id, T.bueno(id), T.conoce(id)]), w = [];
   for (const [id, b, c] of mio) w.push([`${T.mazo(id).n} (${id}): gana ${pc(b.ev)}, ${T.EVIDENCIA[b.evidencia]}; lo conocemos ${T.num(c.nota)} de 10. ${b.evidencia === 'nada' ? 'Falta verlo jugar: empezá por ahí' : 'Donde más puede subir: ' + T.dondeTrabajar(id).slice(0, 3).map(x => `${T.mazo(x.j).n} (gana ${pc(x.p)}, vale +${pc(T.ganancia(x))} si llega a 50)`).join(', ')}`, id]);
   const t = T.RIVALES().sort((a, b) => T.prioridad(b) - T.prioridad(a)).slice(0, 5).map(id => [`${T.mazo(id).n} (${id}): es ${T.num(T.meta().uso[id])} de cada 100 rivales y lo conocemos ${T.num(T.conoce(id).nota)} de 10`, id]);
-  return [{ t: 'WINDU: DÓNDE SE GANA MÁS', de: ['windu', 'r2d2'], l: w }, { t: 'THRAWN: A QUIÉN ESTUDIAR PRIMERO', de: ['thrawn', 'r2d2'], l: t }];
+  return [{ t: 'WINDU: DÓNDE SE GANA MÁS', de: ['windu', 'r2d2'], l: w }, { t: 'THRAWN: A QUIÉN ESTUDIAR PRIMERO', de: ['thrawn', 'r2d2'], l: t },
+    { t: 'QUI-GON: QUÉ PROPONERLE, POR LAS DOS COSAS', de: ['quigon', 'anakin', 'r2d2'], l: T.paraVos().filter(x => !T.decision('nuevo-' + x.id).v).slice(0, 5).map(x => [`${T.mazo(x.id).n} (${x.id}): gana ${pc(x.b.ev)} de cada 100 y ${gustaT(x)}`, x.id]) }];
+}
+
+/* ---------- la vuelta: qué se iba a hacer y por qué. El jugador la ve en la app, en «Agentes» ---------- */
+/* cuándo fue lo último que alguien dejó desde que empezó */
+const ultimoDe = v => Math.max(+T.fecha(v.ini), ...T.trabajos().filter(e => e.conHora && e.f >= +T.fecha(v.ini)).map(e => e.f));
+/* la que está abierta. Una que nadie toca hace una hora ya terminó, aunque no la hayan cerrado */
+const laVuelta = () => T.docs('vuelta').filter(([, v]) => T.objeto(v) && v.ini && !v.fin).sort((a, b) => T.fecha(b[1].ini) - T.fecha(a[1].ini)).filter(([, v]) => Date.now() - ultimoDe(v) < 36e5)[0];
+const semanaUsada = () => T.doc('sistema/estado')?.cupo?.semana;
+/* al cerrarla queda la cuenta de lo que dejó cada uno, porque después esos documentos se siguen corrigiendo */
+function cerrarVuelta(id, v, fin = Date.now(), mas = {}) {
+  const l = T.trabajos().filter(e => e.conHora && e.f >= +T.fecha(v.ini) - 6e5 && e.f <= fin + 6e4), usado = semanaUsada();
+  T.poner('vuelta/' + id, { ...v, fin: ahoraLocal(new Date(fin)), hizo: T.resumen(l), ...(v.cupo && usado != null ? { cupo: { ...v.cupo, fin: usado } } : {}), ...mas }); return l;
+}
+const delPlan = p => ({ de: p.de, ...(p.a ? { a: p.a } : {}), t: recorte(p.t, 120), por: recorte(p.por, 300), ...(p.u ? { u: p.u } : {}), ...(p.pide ? { pide: 1 } : {}) });
+/* la abre el primero que pide sus novedades, con el orden que calcula la app. R2-D2 arranca cada una: si la anterior quedó abierta, la cierra */
+async function abrirVuelta() {
+  const a = laVuelta(); if (sinRed || a && !(OP.de === 'r2d2' && Date.now() - T.fecha(a[1].ini) > 45 * 6e4)) return a;
+  for (const [id, v] of T.docs('vuelta')) if (T.objeto(v) && v.ini && !v.fin) cerrarVuelta(id, v, ultimoDe(v));
+  const ini = ahoraLocal(), id = ini.slice(0, 16).replace('T', '-').replace(':', ''), usado = semanaUsada(), v = { ini, modo: T.modo(), plan: T.planear().slice(0, 12).map(delPlan), ...(usado != null ? { cupo: { ini: usado } } : {}) };
+  T.poner('vuelta/' + id, v); await subirPendientes(); await asentar(); return [id, v];
+}
+/* el plan, en orden. Con «suyos», solo lo que les toca */
+function contarPlan(v, suyos) {
+  const l = T.lista_(v?.plan).filter(p => T.objeto(p) && p.t).map((p, i) => [p, `${i + 1}. ${p.t}, ${T.agente(p.de).n}: ${p.por}`]).filter(([p]) => !suyos || suyos.includes(p.de) || suyos.includes(p.a));
+  if (v?.por) di(`\nHoy se busca: ${v.por}`); renglon(suyos ? 'DEL PLAN DE ESTA VUELTA, LO TUYO' : 'EL PLAN DE ESTA VUELTA, EN ORDEN (escrito para el jugador)', l.map(x => x[1])); return l.length;
 }
 
 /* ---------- la charla con el jugador ---------- */
@@ -377,6 +421,9 @@ const AYUDA = {
   conectar: ['--base https://… --clave sb_publishable_… [--zona America/Argentina/Buenos_Aires]', 'pide entrar a la memoria y da un código para que el jugador lo apruebe en la app'],
   estado: ['', 'si está aprobado, qué hay guardado y cuándo fue la última vuelta'],
   novedades: ['[--de agente] [--todo]', 'todo lo que espera trabajo, y qué conviene estudiar. Es lo primero de cada vuelta'],
+  plan: ['[--de líder] [--por "qué se busca"] [<qué> "por qué" …]', 'el plan de esta vuelta. Un líder cambia lo suyo diciendo el motivo; «qué» es un mazo, un cruce (obiwan/lando) o un texto'],
+  vueltas: ['[--todo]', 'las últimas vueltas: cuándo fueron, qué plan tenían, quién trabajó y qué dejó. También cuándo es la próxima y qué iría primero'],
+  ritmo: ['["Vuelta=09:00-23:00 cada 2 h" …]', 'a qué hora trabajan, para que el jugador vea cuándo es la próxima. Se corre de nuevo si cambia una rutina'],
   charla: ['', 'lo que el jugador escribió en la app y todavía no tiene respuesta, con lo último que hablaron. Es lo que corre la rutina que se despierta con cada mensaje'],
   contestar: ['[--re id] [--de yoda] [--op "Sí; No"] [--enlaces "Ver el plan: cruce/obiwan/lando"] [--otra] <texto>', 'le contesta en el chat de la app. Sin texto, lo lee de la entrada. --otra suma un mensaje más a algo que ya tiene respuesta'],
   agentes: ['[agente]', 'los nombres cortos de todos los agentes y mazos. Con un nombre, su trabajo: qué hace, cuándo, con quién habla y cómo se mide'],
@@ -386,6 +433,7 @@ const AYUDA = {
   cruce: ['<mazo> <rival>', 'todo de un cruce: chance, plan escrito, sus partidas y cómo juega el rival mano por mano'],
   partida: ['<código o enlace de KaraBuddy>', 'una partida contada mano por mano. Si no está guardada, la baja y la muestra'],
   carta: ['<nombre o código>', 'qué dice una carta: costo, fuerza, vida, texto y precio de referencia'],
+  gustos: ['[--todo]', 'qué le gusta al jugador, cuánto lo conocemos y cuánto le gustaría cada mazo, al lado de cuánto gana. Es de donde sale lo que recomienda Qui-Gon'],
   coleccion: ['', 'qué cartas busca, cuáles va a imprimir y qué le falta para cada mazo suyo y cada candidato'],
   buscar: ['<palabras> [--todo]', 'busca en toda la memoria, incluidos los informes viejos'],
   leer: ['<clave o comienzo>', 'un documento entero, o la lista de los que empiezan así'],
@@ -396,7 +444,7 @@ const AYUDA = {
   meta: ['', 'baja los torneos de SWU Meta Stats y dice qué cambió'],
   cartas: ['<edición>', 'suma una edición nueva al índice de cartas, por ejemplo SKY'],
   biblioteca: ['<carpeta> [--sin nombre,otro] [--sin-guardar]', 'copia todos los informes y documentos de una carpeta, sin moverlos ni tocarlos. --sin saltea las carpetas que empiezan así'],
-  cerrar: ['--semana 40 [--renueva 2026-12-29]', 'termina la vuelta: anota cuánto se usó del cupo de la semana, calcula cuánto queda para hoy, mide los consejos y dice qué quedó abierto'],
+  cerrar: ['--semana 40 [--renueva 2026-12-29] [--sigue "qué queda para la próxima"]', 'termina la vuelta: anota cuánto se usó del cupo de la semana, calcula cuánto queda para hoy, mide los consejos y dice qué quedó abierto'],
   actualizar: ['', 'renueva esta herramienta, el contrato y la calculadora']
 };
 const ORDENES = {
@@ -413,17 +461,51 @@ const ORDENES = {
   async estado() {
     const e = await pedir('estado', { llave: C.llave || 'x'.repeat(64) }); if (e.estado !== 'aprobada') return di({ espera: `Falta que el jugador apruebe el código ${e.codigo} en la app, en Conexión.`, vencida: 'El código venció. Corré «conectar» otra vez.', revocada: 'El jugador sacó a este bot. Corré «conectar» para pedir entrar de nuevo.', nadie: 'La base no conoce a este bot. Corré «conectar».' }[e.estado]);
     await abrir(); const n = {}; for (const [k, d] of Object.entries(M.docs)) if (d.v != null) n[k.split('/')[0]] = (n[k.split('/')[0]] || 0) + 1; const s = T.doc('sistema/estado'), b = T.doc('sistema/bot');
-    di(`Conectado como ${e.nombre}. ${Object.values(n).reduce((a, x) => a + x, 0)} documentos: ${Object.entries(n).sort((a, x) => x[1] - a[1]).map(([k, c]) => `${k} ${c}`).join(', ')}.`); di(`Última vuelta: ${b?.f ? T.cuando(b.f) : 'ninguna'}. Cupo: ${s?.cupo ? `${s.cupo.semana} de cada 100 en la semana, ${s.cupo.hoy ?? '?'} de lo que toca hoy` : 'sin dato'}. Timbre: ${e.timbre ? 'puesto' : 'sin poner'}.`);
+    di(`Conectado como ${e.nombre}. ${Object.values(n).reduce((a, x) => a + x, 0)} documentos: ${Object.entries(n).sort((a, x) => x[1] - a[1]).map(([k, c]) => `${k} ${c}`).join(', ')}.`); const u = T.vueltas().find(x => !x.charla); di(`Última vuelta: ${u ? T.cuando(ahoraLocal(new Date(u.fin))) : 'ninguna'}. Última conexión: ${b?.f ? T.cuando(b.f) : 'ninguna'}. Cupo: ${s?.cupo ? `${T.num(s.cupo.semana)} de cada 100 en la semana, ${s.cupo.hoy ?? '?'} de lo que toca hoy` : 'sin dato'}. Timbre: ${e.timbre ? 'puesto' : 'sin poner'}.`);
   },
   async novedades() {
     const n = await abrir(), de = OP.de && equipoDe(OP.de), S = pendientes(), q = T.enCola(), p = T.principal(), fila = ['r2d2', 'bb8', 'huyang', 'gnk'].includes(OP.de); let hubo = false;
-    di(`${T.larga(T.hoy())}, ${T.hora(T.ahora())}. Modo ${T.MODOS[T.modo()].n}${p ? `, mazo principal ${T.mazo(p).n}` : ''}. Van primero: ${T.primeros(T.modo()).map(i => T.agente(i).n).join(', ')}.${de ? '' : n.length ? ` Cambiaron ${n.length} documentos desde la última vez.` : ' Nada nuevo desde la última vez.'}`);
+    di(`${T.larga(T.hoy())}, ${T.hora(T.ahora())}. Modo ${T.MODOS[T.modo()].n}${p ? `, mazo principal ${T.mazo(p).n}` : ''}.${de ? '' : n.length ? ` Cambiaron ${n.length} documentos desde la última vez.` : ' Nada nuevo desde la última vez.'}`);
     if (!OP.de || ['yoda', 'grogu'].includes(OP.de)) await anotarLeido(!sinContestar().length);
     const c = T.doc('sistema/estado')?.cupo; if (T.objeto(c) && c.semana != null) di(`Cupo: ${T.num(c.semana)} de cada 100 en la semana${c.dia === T.hoy() ? `, ${c.hoy ?? '?'} de cada 100 de lo que toca hoy` : '. Hoy todavía no se anotó'}.`);
+    if (de && !['yoda', 'grogu'].includes(OP.de)) {
+      const lider = Object.values(T.JEFES).includes(OP.de), v = await abrirVuelta(); if (v && contarPlan(v[1], lider ? null : de)) hubo = true;
+      if (OP.de === 'r2d2') di('  → ese orden lo calcula la app con lo que jugó, lo que pidió y lo que falta saber. Si hoy conviene otro, dejalo dicho con su motivo: el jugador lo lee en «Agentes».\n    plan --de r2d2 --por "qué se busca en esta vuelta" wedge/mace "por qué va primero" "El torneo de Oviedo" "por qué"');
+      else if (['windu', 'thrawn', 'quigon'].includes(OP.de)) di(`  → si vas a hacer otra cosa, decí qué y por qué: plan --de ${OP.de} ${OP.de === 'windu' ? 'obiwan/lando' : OP.de === 'thrawn' ? 'lando' : 'talzinV'} "por qué"`);
+      const callados = lider && OP.de !== 'r2d2' ? T.plantel(Object.keys(T.JEFES).find(e => T.JEFES[e] === OP.de)).filter(i => !T.trabajos().some(e => e.de === i && Date.now() - e.f < 7 * 864e5)) : [];
+      if (callados.length) renglon('EN SIETE DÍAS NADIE FIRMÓ POR ELLOS', [`${callados.join(', ')}. Lo que hagas en su lugar guardalo con --de y su nombre corto: el jugador mira cuándo trabajó cada uno`]);
+      if (OP.de === 'r2d2' && !T.objeto(T.doc('sistema/ritmo'))) renglon('FALTA ANOTAR A QUÉ HORA TRABAJAN', ['el jugador ve cuándo es la próxima vuelta, y hoy la app usa el horario del plan. Dejá el de verdad: ritmo "Mapa del día=07:00" "Vuelta=09:00-23:00 cada 2 h" "Reporte de Yoda=19:00" "Revisión de equipos=10:00 dom"']);
+    }
     if (de) { const l = paraVos(OP.de, de); if (l.length) { hubo = true; renglon('LO NUEVO PARA VOS DESDE TU ÚLTIMA VUELTA', l); } }
     for (const s of [...S, ...prioridades()]) { const l = s.l.filter(([, a]) => !de || s.de.includes(OP.de) || de.includes(a)).map(([t]) => t); if (!l.length) continue; hubo = true; renglon(s.n > l.length ? `${s.t} (${l.length} de ${s.n})` : s.t, l); if (s.como) di(`  → ${s.como}`); }
     const l = q.filter(([, c]) => !de || fila || T.lista_(c.para).some(x => de.includes(x))); if (l.length) { hubo = true; renglon(`EN LA COLA, SIN VER (${l.length})`, l.slice(0, OP.todo ? 400 : 8).map(([id, c]) => `cola/${id}: ${c.t}${c.para?.length ? `, para ${c.para.join(', ')}` : ''}. ${c.u}`)); }
     if (!hubo) di('\nNada pendiente. Si queda cupo: buscá material nuevo de lo que más conviene estudiar y sumalo a la cola.');
+  },
+  async plan() {
+    await abrir(); const x = laVuelta(), de = OP.de; if (!PAL.length && !OP.por) { if (!x) return di('No hay ninguna vuelta abierta. Empieza con «novedades --de r2d2».'); return void contarPlan(x[1]); }
+    if (!Object.values(T.JEFES).includes(de)) throw new Corte('El plan lo cambia un líder: --de r2d2, windu, thrawn o quigon.'); if (OP.por && de !== 'r2d2') throw new Corte('Qué se busca en toda la vuelta lo dice R2-D2. Vos poné el motivo al lado de cada cosa.'); if (PAL.length % 2) throw new Corte('Va de a dos: qué, y por qué. Por ejemplo: plan --de windu obiwan/lando "Perdiste las ocho, y hoy salieron tres videos de ese cruce".');
+    const [id, v] = x || await abrirVuelta() || []; if (!id) throw new Corte('No hay conexión con la base. Probá en un rato.'); const l = [];
+    for (let i = 0; i < PAL.length; i += 2) {
+      const [q, por] = [PAL[i], PAL[i + 1]], [a, b] = q.split('/'), m = es.texto(300)(por) || es.texto(120)(q); if (m) throw new Corte(`«${recorte(q, 60)}»: el motivo o el nombre ${m}`);
+      l.push({ de, ...(T.mazo(a) ? { a } : {}), t: T.mazo(a) ? `${T.mazo(a).n}${T.mazo(b) ? ` contra ${T.mazo(b).n}` : ''}` : q, por, ...(T.esMio(a) && T.mazo(b) ? { u: `cruce/${a}/${b}` } : {}) });
+    }
+    const viejo = T.lista_(v.plan), otros = l.length ? viejo.filter(p => p.de !== de || p.pide) : viejo, i = viejo.findIndex(p => p.de === de && !p.pide), aca = de === 'r2d2' ? otros.filter(p => p.pide).length : i < 0 ? otros.length : viejo.slice(0, i).filter(p => otros.includes(p)).length;
+    const n = { ...v, plan: [...otros.slice(0, aca), ...l, ...otros.slice(aca)].slice(0, 16), ...(OP.por ? { por: recorte(OP.por, 500) } : {}) }; T.poner('vuelta/' + id, n); await subirPendientes(); contarPlan(n); di('\nListo: el jugador ya lo ve en la app.');
+  },
+  async ritmo() {
+    await abrir(); const DIAS = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'], ver = () => renglon('A QUÉ HORA TRABAJAN', T.ritmo().map(r => `${r.n}: ${T.lista_(r.dias).length ? r.dias.map(d => DIAS[d]).join(', ') : 'todos los días'}, ${r.h}${r.cada ? ` a ${r.hasta || '23:59'}, cada ${r.cada % 60 ? r.cada + ' minutos' : r.cada / 60 + ' h'}` : ''}`)); if (!PAL.length) { ver(); return di('\nPara cambiarlo, van todas juntas: ritmo "Vuelta=09:00-23:00 cada 2 h" "Revisión de equipos=10:00 dom"'); }
+    const l = PAL.map(x => {
+      const m = x.match(/^([^=]{1,40})=\s*(\d{1,2}:\d{2})(?:\s*(?:-|a)\s*(\d{1,2}:\d{2}))?(?:\s*,?\s*cada\s+(\d+)\s*(h|horas?|m|min|minutos?))?\s*,?\s*(.*)$/i); if (!m) throw new Corte(`No entiendo «${x}». Va como "Vuelta=09:00-23:00 cada 2 h" o "Revisión de equipos=10:00 dom".`);
+      const dias = T.llano(m[6]).split(' ').filter(Boolean).map(d => DIAS.indexOf(d.slice(0, 3))); if (dias.includes(-1)) throw new Corte(`No entiendo los días de «${x}». Van como dom, lun, mar, mie, jue, vie, sab.`); if (T.enMinutos(m[2]) == null || m[3] && T.enMinutos(m[3]) == null) throw new Corte(`Hay una hora que no existe en «${x}».`);
+      return { n: m[1].trim(), h: m[2].padStart(5, '0'), ...(m[3] ? { hasta: m[3].padStart(5, '0') } : {}), ...(m[4] ? { cada: /^h/i.test(m[5]) ? m[4] * 60 : +m[4] } : {}), ...(dias.length ? { dias } : {}) };
+    });
+    T.poner('sistema/ritmo', { f: ahoraLocal(), l }); await subirPendientes(); await asentar(); ver(); const p = T.proximas(1)[0]; di(`\nListo.${p ? ` La próxima: ${T.unirY(p.n)}, ${T.enCuanto(p.f)}.` : ''}`);
+  },
+  async vueltas() {
+    await abrir(); const l = T.vueltas().slice(0, OP.todo ? 60 : 5), dejo = h => Object.entries(T.DEJA).filter(([t]) => h[t]).map(([t, n]) => T.cant(h[t], ...n)).join(', ') || 'nada', quien = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([i, k]) => `${T.agente(i)?.n || i} ${k}`).join(', ');
+    if (!l.length) di('Todavía no hay ninguna vuelta.');
+    for (const x of l) { di(`\n${T.cuando(ahoraLocal(new Date(x.ini)))}, ${T.cant(Math.max(1, Math.round((x.fin - x.ini) / 6e4)), 'minuto', 'minutos')}${x.charla ? ', por una charla con el jugador' : x.cerrada || !x.v.ini ? '' : ', sin cerrar'}. Dejó: ${dejo(x.hizo)}.`); const de = quien(x.hizo.por, 8), so = quien(x.hizo.sobre, 6); if (de) di(`  Trabajaron: ${de}.`); if (so) di(`  Sobre: ${so}.`); if (x.v.por) di(`  Se buscaba: ${x.v.por}`); T.lista_(x.v.plan).forEach((p, i) => di(`  ${i + 1}. ${p.t}: ${p.por}${T.hechoDe(x, p) ? '' : ' No se llegó.'}`)); if (x.v.sigue) di(`  Quedó para la siguiente: ${x.v.sigue}`); }
+    const p = T.proximas(1)[0]; if (p) di(`\nLA PRÓXIMA: ${T.unirY(p.n)}, ${T.enCuanto(p.f)}.`); renglon('QUÉ IRÍA PRIMERO', T.planear().slice(0, OP.todo ? 30 : 7).map((p, i) => `${i + 1}. ${p.t}, ${T.agente(p.de).n}: ${p.por}`));
   },
   async charla() {
     await abrir(); const l = charlaDe(), faltan = sinContestar(), p = T.principal(), leido = M.docs['sistema/leido']?.v, otra = faltan.length && T.objeto(leido) && !leido.listo && faltan.some(([id]) => id === leido.m) && Date.now() - T.fecha(leido.f) < 24e4;
@@ -435,7 +517,8 @@ const ORDENES = {
     if (faltan.length) {
       const de = nombrados(faltan.map(([, m]) => m.t).join(' ')), suyos = de.filter(T.esMio), otros = de.filter(i => !T.esMio(i)), con_ = suyos.length ? suyos : p ? [p] : T.misMazos().slice(0, 1), una = id => { const b = T.bueno(id), c = T.conoce(id); return `${T.mazo(id).n} (${id}): gana ${pc(b.ev)} de cada 100, ${T.EVIDENCIA[b.evidencia]}. Aparte, lo conocemos ${T.num(c.nota)} de 10`; };
       renglon('SUS MAZOS HOY', T.misMazos().sort((a, b) => T.bueno(b).ev - T.bueno(a).ev).map(una)); renglon('LOS QUE NOMBRA', otros.slice(0, 6).map(id => `${T.mazo(id).n} (${id})${T.meta().uso[id] ? `: es ${T.num(T.meta().uso[id])} de cada 100 rivales` : ''}. ${con_.map(m => { const c = T.cruceDe(m, id); return c ? `${T.mazo(m).n} le gana ${T.aCiegas(T.bueno(m), c) ? 'no se sabe cuánto' : pc(c.p) + ' de cada 100'}${T.doc(`cruce/${m}/${id}`) ? '' : ', sin plan escrito'}: «cruce ${m} ${id}»` : ''; }).filter(Boolean).join('. ')}`));
-      const ult = faltan.at(-1)[0]; di(`\nCÓMO SEGUIR\n  1. Leé lo que ya se sabe antes de contestar: ${[...new Set([...otros.slice(0, 2).flatMap(r => con_.slice(0, 2).map(m => `«cruce ${m} ${r}»`)), ...suyos.slice(0, 2).map(m => `«mazo ${m}»`), '«buscar <palabras>»'])].join(', ')}.\n  2. Contestale acá mismo, con lo que encontraste: node ${en('holocron.mjs')} contestar --re ${ult} --de yoda <<'FIN'\n     (el texto, en las líneas que haga falta)\n     FIN\n     Una sola respuesta alcanza para todo lo que escribió. Si te va a llevar más de dos minutos, avisale primero en una línea y mandá el resto con --otra.\n  3. Si decidió, contó o pidió algo, guardalo también: «decision/…», «respuesta/…», «resultado/…», «aprende/…». Si le toca a otro, mandale una línea a su Bot.`);
+      const nv = T.paraVos().filter(x => T.decision('nuevo-' + x.id).v !== 'no').slice(0, 3); if (nv.length && /nuev|prob|gust|divert|recomend|aburr|otro mazo|qu[eé] mazo/i.test(faltan.map(([, m]) => m.t).join(' '))) { renglon('SI BUSCA UN MAZO NUEVO', nv.map(x => `${T.mazo(x.id).n} (${x.id}): gana ${pc(x.b.ev)} de cada 100 y ${gustaT(x)}`)); di('  → el resto, con «gustos». En «Mazos nuevos» lo ve en un gráfico: enlace «nuevos»'); }
+      const ult = faltan.at(-1)[0]; di(`\nCÓMO SEGUIR\n  1. Leé lo que ya se sabe antes de contestar: ${[...new Set([...otros.slice(0, 2).flatMap(r => con_.slice(0, 2).map(m => `«cruce ${m} ${r}»`)), ...suyos.slice(0, 2).map(m => `«mazo ${m}»`), ...(/hicieron|hiciste|trabaj|vuelta|agente|equipo|priorid|pr[oó]xim|estuvieron|est[aá]n haciendo/i.test(faltan.map(([, m]) => m.t).join(' ')) ? ['«vueltas»'] : []), '«buscar <palabras>»'])].join(', ')}.\n  2. Contestale acá mismo, con lo que encontraste: node ${en('holocron.mjs')} contestar --re ${ult} --de yoda <<'FIN'\n     (el texto, en las líneas que haga falta)\n     FIN\n     Una sola respuesta alcanza para todo lo que escribió. Si te va a llevar más de dos minutos, avisale primero en una línea y mandá el resto con --otra.\n  3. Si decidió, contó o pidió algo, guardalo también: «decision/…», «respuesta/…», «resultado/…», «aprende/…». Si le toca a otro, mandale una línea a su Bot.`);
     }
     const S = pendientes().filter(s => ['CONTESTÓ UNA PREGUNTA', 'DECIDIÓ ALGO', 'DEJÓ MATERIAL', 'PIDIÓ ESTUDIAR UN CRUCE'].includes(s.t)); for (const s of S) { renglon(s.t, s.l.slice(0, 6).map(([t]) => t)); di(`  → ${s.como}`); }
     di(faltan.length ? `${S.length ? '\nPrimero contestale. De lo demás, hacé ahora solo lo que se cierra en un paso. El resto queda para la próxima vuelta.' : ''}` : S.length ? '\nNo hay mensajes sin contestar. De esto, hacé ahora solo lo que se cierra en un paso. El resto queda para la próxima vuelta.' : '\nNo hay nada sin contestar: era una prueba del aviso, u otra tanda ya contestó. Terminá acá.');
@@ -461,7 +544,7 @@ const ORDENES = {
   },
   async mazo() {
     await abrir(); const id = PAL[0], m = T.mazo(id); if (!m) throw new Corte(es.mazo(id)); const mio = m.mio, b = T.bueno(id);
-    di(`${m.n.toUpperCase()} (${id}). Líder ${cartaT(m.l)}. ${m.swudb || T.fuentesDe(id).lista?.[0] || ''}`); medidasDe(id); listaDe(id); if (OP['solo-lista']) return;
+    di(`${m.n.toUpperCase()} (${id}). Líder ${cartaT(m.l)}. ${m.swudb || T.fuentesDe(id).lista?.[0] || ''}`); medidasDe(id); const gu = T.gustaria(id); if (gu && !mio) di(`Cuánto le gustaría: ${gustaT({ g: gu }).replace('le gustaría ', '')}. Es ${T.ESTILOS[gu.p.es][0].toLowerCase()}: ${T.porQueEs(gu.p)}.`); listaDe(id); if (OP['solo-lista']) return;
     renglon('Cruces: cuánto se juega, cuánto gana, en qué se basa', b.cruces.filter(c => c.w > .001).map(c => `${(c.j === 'resto' ? 'los demás' : T.mazo(c.j).n).padEnd(17)} ${pc(c.w).padStart(4)}  ${pc(c.p).padStart(4)}  torneos ${c.pub[0]}-${c.pub[1]}${mio ? `, suyas ${c.mia.g}-${c.mia.p}${c.est != null ? `, estimado ${pc(c.est)}` : ''}${c.j !== 'resto' && !T.doc(`cruce/${id}/${c.j}`) ? '. FALTA EL PLAN' : ''}` : ''}`));
     if (mio) {
       const t = T.enTusManos(id); if (t) { renglon(`En sus manos: ${t.g} de ${t.n}`, [`contra los más jugados ${t.meta.g}-${t.meta.p}, contra el resto ${t.resto.g}-${t.resto.p}`, `hasta la mano 7: ${t.corta.g}-${t.corta.p}; más largas: ${t.larga.g}-${t.larga.p}`, `por versión: ${[...t.v].map(([v, x]) => `${v ? 'v' + v : 'otra lista'} ${x.g}-${x.p}`).join(', ')}`]); }
@@ -500,6 +583,14 @@ const ORDENES = {
     if (l.length > 6) return renglon(`${l.length} cartas`, l.slice(0, 60).map(c => `${c.id} ${c.n}${c.sub ? `, ${c.sub}` : ''}: ${T.TIPO[c.t].toLowerCase()} de ${c.c || '-'}`));
     for (const c of l) { const x = await bajarJson(`https://api.swu-db.com/cards/${c.set.toLowerCase()}/${String(c.num).padStart(3, '0')}`).catch(() => null); di(`\n${cartaT(c.id)}\n  ${T.TIPO[c.t]}${x?.Traits ? ` · ${x.Traits.join(', ')}` : ''} · costo ${c.c || '-'}${x?.Power ? ` · ${x.Power}/${x.HP}` : x?.HP ? ` · vida ${x.HP}` : ''}${x?.Aspects?.length ? ` · ${x.Aspects.join(', ')}` : ''}${x?.MarketPrice ? ` · cerca de US$ ${x.MarketPrice}` : ''}`); if (x) for (const k of ['FrontText', 'EpicAction', 'BackText']) if (x[k]) di('  ' + String(x[k]).replace(/\n/g, '\n  ')); if (!x) di('  No pude bajar su texto. Está en ' + `https://swudb.com/card/${c.set}/${String(c.num).padStart(3, '0')}`); for (const m of T.misMazos()) { const n = T.leerLista(T.mazo(m).m).find(([, y]) => y === c.id); if (n) di(`  ${T.mazo(m).n} lleva ${n[0]} y le cuesta ${T.cuesta(c, T.mazo(m))}.`); } }
     di('\nEl texto es para entender la carta. En lo que guardes, explicalo con tus palabras.');
+  },
+  async gustos() {
+    await abrir(); const g = T.gustos(), c = T.conocerte(), de = { vos: 'lo marcó en la app', grok: 'lo dijo en Grok', ahsoka: 'lo supone Ahsoka' }, ids = { estilo: k => k, dinamica: k => k, personaje: k => k, mazo: k => k };
+    di(`Qui-Gon lo conoce ${T.num(c.nota)} de 10: contestó ${T.unirY(Object.entries(T.TOPES).map(([t, [n, , q]]) => `${Math.min(n, c.n[t])} de ${n} ${q}`))}. ${c.nota < 7 ? 'Hasta llegar a 7, Grogu puede hacer ocho preguntas por día.' : 'Ya lo conoce bien: Grogu vuelve a tres preguntas por día.'}`);
+    for (const [t, n] of [['estilo', 'Estilos'], ['dinamica', 'Dinámicas'], ['personaje', 'Personajes'], ['mazo', 'Mazos']]) renglon(n, Object.entries(g[t]).sort((a, b) => b[1].v - a[1].v).map(([k, x]) => `${T.nombreGusto(t, k)} (${ids[t](k)}): ${T.minus(T.VOTO[x.v] || '')}, ${de[x.de]}${x.por ? `: «${recorte(x.por, 200)}»` : ''}`));
+    const l = T.paraVos(), f = x => `${T.mazo(x.id).n} (${x.id}): gana ${pc(x.b.ev)}, ${T.EVIDENCIA[x.b.evidencia]}; ${gustaT(x)}. Es ${T.ESTILOS[x.g.p.es][0].toLowerCase()}: ${T.porQueEs(x.g.p)}`; renglon('MAZOS PARA PROBAR, DEL MEJOR AL PEOR POR LAS DOS COSAS', l.slice(0, OP.todo ? 99 : 10).map(f)); if (l.length > 10 && !OP.todo) di(`  y ${l.length - 10} más, con --todo`);
+    renglon('SUS MAZOS, PARA COMPARAR', T.misMazos().filter(id => T.gustaria(id)).map(id => f({ id, b: T.bueno(id), g: T.gustaria(id) })));
+    renglon('Dinámicas que se pueden anotar', [Object.entries(T.DINAMICAS).map(([k, x]) => `${k} (${x[1].toLowerCase()})`).join(', ')]);
   },
   async coleccion() {
     await abrir(); const c = T.coleccion(); di(c ? `Colección leída ${T.cuando(c.f)}: ${Object.keys(c.tengo).length} cartas especiales, raras y legendarias. Las comunes y poco comunes se dan por tenidas.` : 'Todavía no cargó su colección. Se carga en la app, en Cartas, con el archivo que exporta swudb.');
@@ -577,8 +668,10 @@ const ORDENES = {
     if (!Object.keys(nombres).length) di('No hay «sistema/nombres»: quedaron todos a nombre de Huyang.'); if (copias.length) di(`${T.cant(copias.length, 'copia de seguridad', 'copias de seguridad')} del tablero: no hace falta sumarlas.`); if (fuera.length) di(`Carpetas que me pediste saltear: ${fuera.join(', ')}.`); if (no.length) renglon(`No los copié porque no son texto o están vacíos (${no.length})`, no.slice(0, OP.todo ? 1e5 : 40));
   },
   async cerrar() {
-    await abrir(); T.medirHoy(); T.medirConsejos(); const h = OP.semana != null || OP.hoy != null ? anotarCupo() : null; T.poner('sistema/bot', { f: ahoraLocal() }); await subirPendientes(); await asentar();
-    const P = pendientes(), q = T.enCola().length; di('Vuelta cerrada. El jugador ya ve lo que guardaste.'); if (P.length) renglon('Quedó abierto', P.map(x => `${x.t[0]}${x.t.slice(1).toLowerCase()}: ${x.n}`)); if (h != null) di(h < 95 ? `\nQueda ${T.num(100 - h, 0)} de cada 100 del cupo de hoy${q ? ` y ${T.cant(q, 'cosa', 'cosas')} en la cola` : ''}: arrancá otra vuelta.` : '\nEl cupo de hoy ya se usó. Lo que quedó en la cola va mañana.');
+    await abrir(); T.medirHoy(); T.medirConsejos(); const h = OP.semana != null || OP.hoy != null ? anotarCupo() : null, x = laVuelta(); T.poner('sistema/bot', { f: ahoraLocal() }); await asentar();
+    const sigue = OP.sigue ? { sigue: recorte(OP.sigue, 600) } : {}, ya = !x && OP.sigue && T.docs('vuelta').findLast(([, v]) => v?.fin && Date.now() - T.fecha(v.fin) < 3 * 36e5); if (ya) T.poner('vuelta/' + ya[0], { ...ya[1], ...sigue });
+    if (x) { cerrarVuelta(...x, Date.now(), sigue); for (const [id, v] of T.docs('vuelta')) if (T.diasDesde(v?.ini) > 45) T.poner('vuelta/' + id, null); } await subirPendientes(); await asentar();
+    const P = pendientes(), q = T.enCola().length, y = x && T.vueltas().find(z => z.id === x[0]), no = y ? T.lista_(y.v.plan).filter(p => !T.hechoDe(y, p)) : []; di(x ? 'Vuelta cerrada. El jugador ya ve lo que guardaste.' : ya ? 'Anotado en la última vuelta.' : 'No había ninguna vuelta abierta. El jugador ya ve lo que guardaste.'); if (no.length) { renglon('Del plan no se llegó a', no.map(p => `${p.t}, ${T.agente(p.de).n}`)); if (!OP.sigue) di('  → si algo de esto tiene que ir primero en la próxima, dejalo dicho: cerrar --sigue "qué queda y por qué"'); } if (P.length) renglon('Quedó abierto', P.map(x => `${x.t[0]}${x.t.slice(1).toLowerCase()}: ${x.n}`)); if (h != null) di(h < 95 ? `\nQueda ${T.num(100 - h, 0)} de cada 100 del cupo de hoy${q ? ` y ${T.cant(q, 'cosa', 'cosas')} en la cola` : ''}: arrancá otra vuelta.` : '\nEl cupo de hoy ya se usó. Lo que quedó en la cola va mañana.');
   },
   async actualizar() {
     const sitio = OP.sitio || C.sitio || SITIO; await modulos(); if (!/^https?:/.test(sitio)) return di('Estás usando una copia local del sitio: no hay nada que bajar.'); for (const f of ['CONTRATO.md', 'holocron.mjs']) { const t = await bajarTexto(`${sitio}grok/${f}?${Date.now()}`); if (!/Holocr/.test(t)) throw new Corte(`${f} vino mal. Dejé el que había.`); escribirArchivo(en(f), t); } di('Listo: herramienta, contrato y calculadora al día.');

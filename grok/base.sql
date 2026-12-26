@@ -80,8 +80,8 @@ begin
   execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 8000)' into n
     using t.url, jsonb_build_object('motivo', motivo, 'fecha', now()),
           jsonb_strip_nulls(jsonb_build_object('Content-Type', 'application/json', 'Authorization', case when t.clave <> '' then 'Bearer ' || t.clave end));
-  update holocron.timbre set ultimo = now(), pedido = n;
-exception when others then return;
+  update holocron.timbre set ultimo = now(), pedido = n where uno;  -- Supabase rechaza, desde la app, un «update» sin «where»
+exception when others then raise log 'holocron, el timbre no sono: %', sqlerrm;
 end $$;
 
 -- ---------- lo único que se ve desde afuera ----------
