@@ -37,6 +37,6 @@ Acá hay solamente código y datos públicos del juego. Los mazos, las partidas,
 
 ## De dónde salen los datos
 
-Resultados de torneos de [SWU Meta Stats](https://swumetastats.com), listas de [swudb](https://swudb.com), dibujos de cartas de [SWU-DB](https://www.swu-db.com) y partidas de [KaraBuddy](https://karabuddy.app).
+Resultados de torneos de [SWU Meta Stats](https://swumetastats.com), listas de [swudb](https://swudb.com), dibujos de cartas de [SWU-DB](https://www.swu-db.com) y partidas de [KaraBuddy](https://karabuddy.app). Para armar la hoja de Word, los dibujos pasan por [wsrv.nl](https://wsrv.nl), que solo recibe qué carta es.
 
 Proyecto personal y sin fines comerciales, sin relación con Lucasfilm, Disney ni Fantasy Flight Games. Star Wars: Unlimited y sus cartas son de sus dueños.
