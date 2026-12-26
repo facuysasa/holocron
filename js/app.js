@@ -73,7 +73,7 @@ const ACCIONES = {
   /* cartas */
   verCarta: d => { const abierta = dlg.open && !U.cartaDe; verCarta(d.id, abierta); U.cartaDe = carta(d.id)?.id || ''; }, filtro: d => { U.filtro = d.v; pintar('naipes'); }, busco: d => marcar(d.id, { busca: !marca(d.id).busca }), hallBusca: d => { marcar(d.id, { busca: !marca(d.id).busca }); cambiaCarta(); }, hallProxy: d => { marcar(d.id, { proxy: marca(d.id).proxy ? 0 : Math.max(1, faltan(d.id)) }); cambiaCarta(); },
   proxy: d => { const m = marca(d.id); marcar(d.id, { proxy: m.proxy ? m.proxy + +d.v : Math.max(1, faltan(d.id)) }); }, todasProxy: () => buscadas().forEach(c => { if (!marca(c.id).proxy) marcar(c.id, { proxy: Math.max(1, faltan(c.id)) }); }), faltanProxy: () => [...piden().keys()].filter(faltan).forEach(id => { if (!marca(id).proxy) marcar(id, { proxy: faltan(id) }); }), vaciar: () => { aProxiar().forEach(c => marcar(c.id, { proxy: 0 })); }, hojaN: d => { U.hoja = +d.v; pintar('hoja'); },
-  armar: armarHoja, bajarHoja: async () => avisar(await entregar('proxies-para-imprimir.html', new Blob([hojaHTML(aProxiar())], { type: 'text/html' }))), imprimir: () => imprimirHoja(avisar), cartelPng: async () => { U.copiado = await entregar('se-busca.png', await cartelPNG()); pintar('cartel'); }, copiarTxt: async () => { U.copiado = await copiar(textoCartel(), 'Copiado. Pegalo en el grupo.'); pintar('cartel'); },
+  armar: armarHoja, bajarHoja: async () => avisar(await entregar('cartas-para-imprimir.html', new Blob([hojaHTML(aProxiar())], { type: 'text/html' }))), imprimir: () => imprimirHoja(avisar), cartelPng: async () => { U.copiado = await entregar('se-busca.png', await cartelPNG()); pintar('cartel'); }, copiarTxt: async () => { U.copiado = await copiar(textoCartel(), 'Copiado. Pegalo en el grupo.'); pintar('cartel'); },
   pegar: () => { dialogo(`<h2>Pegar un mazo</h2><p>Pegá la lista que exporta swudb o Karabast. Cada carta se suma a la hoja de proxies.</p><form data-f="pegar"><textarea name="t" class="largo" rows="9" placeholder="3 | The Legacy Run | Doomed Debris"></textarea><p class="hecho" data-r hidden></p><div class="botones"><button class="btn lleno">Sumar a la hoja</button>${btn('Cerrar', 'cerrar')}</div></form>`); $('textarea', dlg).focus(); },
   /* mazos nuevos y rivales */
   ordenR: d => { U.ordenR = d.v; pintar('rivales'); }, quiero: d => decidir('nuevo-' + d.id, decision('nuevo-' + d.id).v === d.v ? '' : d.v), sumarNuevo: d => { const m = mazo(d.id); const k = crearMazo({ l: m.l, b: m.b, m: m.m, s: m.s }, { de: d.id }); decidir('nuevo-' + d.id, 'aprobado'); location.hash = 'mazo/' + k; },
@@ -141,7 +141,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('error', e => { if (e.target.dataset?.real !== undefined) e.target.remove(); }, true);
 
 /* el mismo número que CAJA en sw.js */
-const VERSION = 13, RECARGUE = 'holocron-recargue', Edicion = { nueva: 0, mire: 0, volvi: 0, toco: false };
+const VERSION = 14, RECARGUE = 'holocron-recargue', Edicion = { nueva: 0, mire: 0, volvi: 0, toco: false };
 $('.pie').insertAdjacentHTML('afterbegin', `<b>Versión ${VERSION}.</b> `);
 
 /* ---------- arranque ---------- */

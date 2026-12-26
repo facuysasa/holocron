@@ -2,7 +2,7 @@
 
 /* ---------- los dibujos ---------- */
 /* El sitio de los dibujos los muestra pero no deja copiarlos desde otra página. wsrv.nl, un servicio gratuito, los pasa tal cual y ya parados. Solo recibe qué carta es */
-const dibujoEntero = c => `https://wsrv.nl/?url=${dibujo(c).replace('https://', '')}&output=jpg&q=92${acostada(c) ? '&ro=90' : ''}`;
+const dibujoEntero = c => `https://wsrv.nl/?url=${dibujo(c, c.atras).replace('https://', '')}&output=jpg&q=92${acostada(c) ? '&ro=90' : ''}`;
 async function traerDibujo(c) {
   for (let i = 0; i < 2; i++) {
     try {
@@ -51,15 +51,15 @@ function documentoW(l, tienen) {
   const P = PAPEL, guia = 'w:val="dashed" w:sz="2" w:space="0" w:color="8C8C8C"', corte = 'w:val="single" w:sz="4" w:space="0" w:color="000000"', nada = 'w:val="nil"'; let n = 0;
   const celda = (ancho, [arriba, izq, abajo, der], dentro = enBlanco, medio = false) => `<w:tc><w:tcPr><w:tcW w:w="${ancho}" w:type="dxa"/><w:tcBorders><w:top ${arriba}/><w:left ${izq}/><w:bottom ${abajo}/><w:right ${der}/></w:tcBorders>${medio ? '<w:vAlign w:val="center"/>' : ''}</w:tcPr>${dentro}</w:tc>`;
   const fila = (alto, x) => `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${alto}" w:hRule="exact"/></w:trPr>${x}</w:tr>`, marcas = guiaAbajo => fila(P.marca, celda(P.marca, [nada, nada, nada, corte]) + [0, 1, 2].map(() => celda(P.ancho, guiaAbajo ? [nada, corte, guia, corte] : [guia, corte, nada, corte])).join('') + celda(P.marca, [nada, corte, nada, nada]));
-  const cartas_ = p => Array.from({ length: Math.ceil(p.length / 3) }, (_, f) => fila(P.alto, celda(P.marca, [corte, nada, corte, guia]) + [0, 1, 2].map(k => { const c = p[f * 3 + k]; if (!c) return celda(P.ancho, [nada, nada, nada, nada]); const r = tienen.get(c.id); return celda(P.ancho, [guia, guia, guia, guia], r ? dibujoW(c, r, ++n) : renglonW(c.n, 30, true) + renglonW(c.sub, 20) + renglonW(TIPO[c.t] + (c.c ? `, cuesta ${c.c}` : ''), 20) + renglonW(`${c.set} ${c.num}`, 20), !r); }).join('') + celda(P.marca, [corte, guia, corte, nada]))).join('');
+  const cartas_ = p => Array.from({ length: Math.ceil(p.length / 3) }, (_, f) => fila(P.alto, celda(P.marca, [corte, nada, corte, guia]) + [0, 1, 2].map(k => { const c = p[f * 3 + k]; if (!c) return celda(P.ancho, [nada, nada, nada, nada]); const r = tienen.get(c.id); return celda(P.ancho, [guia, guia, guia, guia], r ? dibujoW(c, r, ++n) : renglonW(c.n, 30, true) + renglonW(c.sub, 20) + renglonW(TIPO[c.t] + (c.atras ? ', desplegado' : '') + (c.c ? `, cuesta ${c.c}` : ''), 20) + renglonW(`${c.set} ${c.num}`, 20), !r); }).join('') + celda(P.marca, [corte, guia, corte, nada]))).join('');
   const m = P.margen, ancho = 2 * P.marca + 3 * P.ancho;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${paginas(l).map(p => `<w:tbl><w:tblPr><w:tblW w:w="${ancho}" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${[P.marca, P.ancho, P.ancho, P.ancho, P.marca].map(x => `<w:gridCol w:w="${x}"/>`).join('')}</w:tblGrid>${marcas(true)}${cartas_(p)}${marcas(false)}</w:tbl>${enBlanco}`).join('')}<w:sectPr><w:pgSz w:w="${P.hoja[0]}" w:h="${P.hoja[1]}"/><w:pgMar w:top="${m.top}" w:right="${m.right}" w:bottom="${m.bottom}" w:left="${m.left}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
 }
 /* l: las cartas, con sus copias. avisa: va contando cuántos dibujos bajó. Devuelve el archivo y las cartas que quedaron sin dibujo */
 async function hojaWord(l, avisa = () => { }) {
-  const fotos = new Map(), faltan_ = [], cola = [...l]; let van = 0; avisa(0, l.length);
-  await Promise.all([1, 2, 3, 4].map(async () => { for (let c; c = cola.shift();) { const b = await traerDibujo(c); b ? fotos.set(c.id, b) : faltan_.push(c); avisa(++van, l.length); } })); if (!fotos.size) return { faltan: faltan_ };
-  const van_ = l.filter(c => fotos.has(c.id)), tienen = new Map(van_.map((c, i) => [c.id, `rId${i + 10}`])), X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', W = 'application/vnd.openxmlformats-officedocument.wordprocessingml', w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const todas = conDorso(l), fotos = new Map(), faltan_ = [], cola = [...todas]; let van = 0; avisa(0, todas.length);
+  await Promise.all([1, 2, 3, 4].map(async () => { for (let c; c = cola.shift();) { const b = await traerDibujo(c); b ? fotos.set(c.id, b) : faltan_.push(c); avisa(++van, todas.length); } })); if (!fotos.size) return { faltan: faltan_ };
+  const van_ = todas.filter(c => fotos.has(c.id)), tienen = new Map(van_.map((c, i) => [c.id, `rId${i + 10}`])), X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', W = 'application/vnd.openxmlformats-officedocument.wordprocessingml', w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
   return {
     faltan: faltan_, archivo: empaquetar([
       ['[Content_Types].xml', `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="${W}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${W}.styles+xml"/><Override PartName="/word/settings.xml" ContentType="${W}.settings+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
@@ -76,6 +76,6 @@ ACC.bajarWord = async () => {
   const l = aProxiar(); if (!l.length || U.armandoWord) return; U.armandoWord = true;
   try {
     const { archivo, faltan: sin } = await hojaWord(l, (n, de) => avisar(`Bajando los dibujos: ${n} de ${de}.`)); if (!archivo) return avisar('No pude traer los dibujos. Fijate si hay internet y probá de nuevo. Mientras tanto, anda «Imprimir o guardar en PDF».', true);
-    const t = await entregar('proxies-para-imprimir.docx', archivo); avisar(sin.length ? `${t} ${sin.length === 1 ? 'Esta carta quedó sin dibujo y va con su nombre' : 'Estas cartas quedaron sin dibujo y van con su nombre'}: ${unirY(sin.map(c => c.n))}.` : t);
+    const t = await entregar('cartas-para-imprimir-A4.docx', archivo); const sinDibujo = [...new Set(sin.map(c => c.n))]; avisar(sin.length ? `${t} ${sinDibujo.length === 1 ? 'Esta carta quedó sin dibujo y va con su nombre' : 'Estas cartas quedaron sin dibujo y van con su nombre'}: ${unirY(sinDibujo)}.` : t);
   } finally { U.armandoWord = false; }
 };
