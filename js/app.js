@@ -1,7 +1,7 @@
 /* Navegación, acciones y arranque. */
 const SECCIONES = [['hoy', 'Hoy', 'hoy'], ['chat', 'Chat', 'chat'], ['mazos', 'Mis mazos', 'mazos'], ['rivales', 'Rivales', 'rivales'], ['dojo', 'Dojo', 'dojo'], ['hyperspace', 'Hyperspace', 'ojo'], ['nuevos', 'Mazos nuevos', 'tabla'], ['cartas', 'Cartas', 'cartas'], ['agentes', 'Agentes', 'llave'], ['memoria', 'Memoria', 'nota']];
 const MADRE = { gustos: 'nuevos', mazo: 'mazos', cruce: 'mazos', partida: 'mazos', combo: 'mazos', rival: 'rivales', informe: 'memoria', mesa: 'dojo', repeticion: 'dojo', batalla: 'dojo', hoja: 'dojo' }, ABAJO = ['hoy', 'chat', 'mazos', 'rivales'];
-const app = $('#app'), dlg = document.createElement('dialog'); document.body.append(dlg);
+const app = $('#app'), dlg = document.createElement('dialog'); document.body.append(dlg); dlg.addEventListener('close', cmAlCerrar);
 
 /* ---------- ventanas ---------- */
 const debajo = [];
@@ -10,7 +10,7 @@ function cerrar() { const a = debajo.pop(); if (!a) return dlg.close(); dlg.inne
 dlg.addEventListener('click', e => { if (e.target === dlg) cerrar(); }); dlg.addEventListener('cancel', e => { if (debajo.length) { e.preventDefault(); cerrar(); } });
 const avisar = (t, mal) => { const r = $('[data-r]', dlg); if (r) { r.hidden = false; r.textContent = t; r.classList.toggle('mal', !!mal); } };
 /* un cartelito corto para lo que se hizo fuera de una ventana */
-let relojAviso = 0; function globo(t) { let g = $('#globo'); if (!g) { g = document.createElement('p'); g.id = 'globo'; g.setAttribute('role', 'status'); document.body.append(g); } g.textContent = t; g.classList.add('ver'); clearTimeout(relojAviso); relojAviso = setTimeout(() => g.classList.remove('ver'), 4200); }
+let relojAviso = 0; function globo(t, a = '') { let g = $('#globo'); if (!g) { g = document.createElement('p'); g.id = 'globo'; g.setAttribute('role', 'status'); document.body.append(g); } g.textContent = t; if (a) g.dataset.a = a; else delete g.dataset.a; g.classList.add('ver'); clearTimeout(relojAviso); relojAviso = setTimeout(() => g.classList.remove('ver'), 4200); }
 async function copiar(t, bien) { try { await navigator.clipboard.writeText(t); return bien; } catch { dialogo(`<h2>Copialo de acá</h2><textarea class="largo" rows="10" readonly>${esc(t)}</textarea><div class="botones">${btn('Cerrar', 'cerrar')}</div>`, '', true); $('textarea', dlg).select(); return ''; } }
 
 /* ---------- navegación: #vista/dato/dato ---------- */
@@ -57,7 +57,7 @@ async function cargarPaquete(a) {
 /* ---------- acciones ---------- */
 const cambiaCarta = d => { if (U.cartaDe) { const s = debajo.length; verCarta(U.cartaDe); debajo.length = s; } };
 const ACCIONES = {
-  cerrar, ficha: d => fichaAgente(d.id), mas: () => dialogo(`<h2>Más</h2><ul class="mas-l">${[...SECCIONES.filter(s => !ABAJO.includes(s[0])), ['conexion', 'Conexión', 'llave']].map(([k, n, i]) => `<li><a href="#${k}">${cara({ hyperspace: 'r2d2', nuevos: 'quigon', cartas: 'han', agentes: 'windu', memoria: 'huyang', conexion: 'gnk', dojo: 'yoda' }[k], 'm')}<b>${n}</b></a></li>`).join('')}</ul><div class="botones">${btn('Cerrar', 'cerrar')}<small class="gris">Versión ${VERSION}</small></div>`, 'hoja-baja'), renovar,
+  cerrar, ficha: d => fichaAgente(d.id), mas: () => dialogo(`<h2>Más</h2><ul class="mas-l">${[...SECCIONES.filter(s => !ABAJO.includes(s[0])), ['conexion', 'Conexión', 'llave']].map(([k, n, i]) => `<li><a href="#${k}">${cara({ hyperspace: 'r2d2', nuevos: 'quigon', cartas: 'han', agentes: 'windu', memoria: 'huyang', conexion: 'gnk', dojo: 'dooku' }[k], 'm')}<b>${n}</b></a></li>`).join('')}</ul><div class="botones">${btn('Cerrar', 'cerrar')}<small class="gris">Versión ${VERSION}</small></div>`, 'hoja-baja'), renovar,
   modo: d => { cambiar('ajuste/general', { modo: MODOS[d.v] ? d.v : 'entrenamiento' }); }, yoda: d => { decidir(d.id, d.v); const c = doc('consejo/' + d.id); if (d.v === 'si' && objeto(c?.senal)) globo('Anotado. Lo mido con tus próximas partidas.'); }, otraIdea: () => { U.idea = (U.idea || 0) + 1; pintar('yoda'); }, medir: d => cambiar('decision/' + d.id, { v: 'si', res: d.v === '1' ? 1 : -1, resf: ahora() }), dia: d => { U.dia = d.v; pintar('reporte'); },
   verGrogu: () => dialogo(`<section class="g-dlg" data-b="grogu">${B.grogu()}</section><div class="botones">${btn('Cerrar', 'cerrar', '', 'fino')}</div>`),
   responder: d => { const p = doc('pregunta/' + d.id), t = lista_(p?.op)[+d.v]; if (t) contestar(d.id, texto(t, 200)); },
@@ -84,7 +84,7 @@ const ACCIONES = {
   diaV: d => { U.diaV = sumarDias(U.diaV || hoy(), +d.v); const x = vueltas().find(x => elDia(isoDe(x.ini)) === U.diaV); if (x) U.vuelta = x.id; pintar('diaVueltas', 'vuelta'); },
   historia: d => { U.pausa = false; mapa?.ir(+d.v, 0); }, pausa: () => { U.pausa = !U.pausa; const n = HISTORIAS[U.historia].pasos.length; mapa?.ir(U.historia, U.pausa ? U.paso : U.paso + 1 < n ? U.paso + 1 : 0); }, pasoH: d => { U.pausa = true; const n = HISTORIAS[U.historia].pasos.length, p = U.paso + +d.v; if (p >= n) mapa?.ir((U.historia + 1) % HISTORIAS.length, 0); else mapa?.ir(U.historia, Math.max(0, p)); },
   /* chat */
-  decir: d => { if (dlg.open) dlg.close(); if (document.body.dataset.vista !== 'chat') location.hash = 'chat'; decir(d.t, d.re); }, masChat: () => { U.masChat = true; pintar('hilo'); },
+  decir: d => { const c = d.re ? canal(doc('mensaje/' + d.re)) : ''; if (dlg.open) dlg.close(); if (!c && document.body.dataset.vista !== 'chat') location.hash = 'chat'; decir(d.t, d.re); if (c) cmPinta(true); }, masChat: () => { U.masChat = true; pintar('hilo'); },
   /* conexión */
   soltar: () => Conexion.soltar(), repedir: async () => { const c = Conexion.datos; U.cx = ''; try { await Conexion.unir({ u: c.u, k: c.k, nombre: c.nombre }); } catch (e) { U.cx = e.message; } pintar('cxEstado'); }, sincronizar: async () => { await Conexion.vuelta(); Conexion.mirarEquipos(); pintar('cxEstado'); }, verQR: () => { U.qr = !U.qr; pintar('cxEquipos'); },
   aprobar: async d => { try { const x = await Conexion.con('aprobar', { codigo: d.id, si: d.v === '1' }); U.cx = x.aprobada ? `Listo, ${x.nombre} ya puede entrar.` : `${x.nombre} no entra.`; if (x.aprobada) U.qr = false; } catch (e) { U.cx = e.message; } Conexion.mirarEquipos(); }, sacarEquipo: async d => { if (U.sacar !== d.id) { U.sacar = d.id; return pintar('cxEquipos'); } U.sacar = ''; try { await Conexion.con('revocar', { id: +d.id }); U.cx = 'Listo, ese equipo ya no entra.'; } catch (e) { U.cx = e.message; } Conexion.mirarEquipos(); },
@@ -97,7 +97,7 @@ function contestar(id, t) { const p = doc('pregunta/' + id), si = /^s[ií](?![a-
 
 /* ---------- formularios ---------- */
 const FORMS = {
-  explicar, chat: f => { const t = f.t.value; f.t.value = ''; f.t.style.height = ''; decir(t); }, respuesta: f => { const t = $('input', f).value.trim(); if (t) contestar(f.dataset.id, t.slice(0, 600)); }, mazo: sumarMazo,
+  ...FORMS_MESA, explicar, chat: f => { const t = f.t.value; f.t.value = ''; f.t.style.height = ''; decir(t); }, respuesta: f => { const t = $('input', f).value.trim(); if (t) contestar(f.dataset.id, t.slice(0, 600)); }, mazo: sumarMazo,
   dejar: async f => { const u = f.u.value.trim(), nota = f.nota.value.trim(); if (!u && !nota) return f.u.focus(); if (u && !segura(u)) { U.dejado = 'Ese enlace no sirve: tiene que empezar con https://'; return pintar('hyDejar'); } document.activeElement?.blur(); dejar(u, nota); },
   traer: async f => { const l = f.t.value.split(/[\s,]+/).map(Replay.slugDe).filter(Boolean); if (!l.length) return avisar('No encontré ningún enlace de partida. Son como karabuddy.app/r/r_abc123.', true); const yo = f.yo.checked ? 'a' : ''; dlg.close(); history.pushState(null, '', '#traer'); ir(); traerPartidas(l, yo); },
   anotar: f => { const g = entre(0, nro(f.g.value), 20), p = entre(0, nro(f.p.value), 20); if (!(g + p)) return avisar('Poné cuántas ganaste o cuántas perdiste.', true); poner('resultado/' + idNuevo(), { mazo: f.dataset.id, rival: f.r.value, g, p, f: f.f.value || hoy(), t: f.r.value === 'resto' ? 'Otro mazo' : mazo(f.r.value)?.n, ...(f.e.value.trim() ? { torneo: f.e.value.trim().slice(0, 80) } : {}) }); medirHoy(); dlg.close(); globo('Guardado. La cuenta ya cambió.'); },
@@ -127,8 +127,8 @@ async function dejar(u, nota) {
 /* ---------- eventos ---------- */
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACC[b.dataset.a]?.(b.dataset, b, e); });
 document.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.dataset.f]?.(e.target); });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.matches?.('[data-f="chat"] textarea') && matchMedia('(hover:hover)').matches) { e.preventDefault(); e.target.form.requestSubmit(); } });
-document.addEventListener('input', e => { const i = e.target, k = i.dataset?.i; if (k === 'busca') { U.busca = i.value; pintar('hallado'); } if (k === 'buscaM') { U.buscaM = i.value; pintar('apuntesL'); } if (k === 'buscaI') { U.buscaI = i.value; pintar('bibliotecaL'); } if (k === 'buscaG') { U.buscaG = i.value; pintar('gPersonajeL'); } if (i.matches?.('[data-f="chat"] textarea')) { i.style.height = 'auto'; i.style.height = Math.min(180, i.scrollHeight) + 'px'; } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.matches?.('.escribir textarea') && matchMedia('(hover:hover)').matches) { e.preventDefault(); e.target.form.requestSubmit(); } });
+document.addEventListener('input', e => { const i = e.target, k = i.dataset?.i; if (k === 'busca') { U.busca = i.value; pintar('hallado'); } if (k === 'buscaM') { U.buscaM = i.value; pintar('apuntesL'); } if (k === 'buscaI') { U.buscaI = i.value; pintar('bibliotecaL'); } if (k === 'buscaG') { U.buscaG = i.value; pintar('gPersonajeL'); } if (i.matches?.('.escribir textarea')) { i.style.height = 'auto'; i.style.height = Math.min(180, i.scrollHeight) + 'px'; } });
 document.addEventListener('change', async e => {
   const i = e.target, k = i.dataset?.i; if (k === 'multi') marcar(i.dataset.id, { proxy: i.checked ? Math.max(1, faltan(i.dataset.id)) : 0 }); if (k === 'ajenas') { U.ajenas = i.checked; pintar('mazoPartidas'); } if (k === 'conMios') { U.sinMios = !i.checked; pintar('grafico'); } if (k === 'apuntes') { U.apuntes = i.value; pintar('apuntesL'); } if (k === 'principal') cambiar('ajuste/general', { principal: i.value });
   if (k === 'paquete' && i.files[0]) { const a = i.files[0]; i.value = ''; U.resp = U.cx = 'Cargando.'; pintar('respaldo', 'cxEstado'); U.resp = U.cx = await cargarPaquete(a); pintar('respaldo', 'cxEstado'); globo(U.resp); }
@@ -141,7 +141,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('error', e => { if (e.target.dataset?.real !== undefined) e.target.remove(); }, true);
 
 /* el mismo número que CAJA en sw.js */
-const VERSION = 11, RECARGUE = 'holocron-recargue', Edicion = { nueva: 0, mire: 0, volvi: 0, toco: false };
+const VERSION = 12, RECARGUE = 'holocron-recargue', Edicion = { nueva: 0, mire: 0, volvi: 0, toco: false };
 $('.pie').insertAdjacentHTML('afterbegin', `<b>Versión ${VERSION}.</b> `);
 
 /* ---------- arranque ---------- */

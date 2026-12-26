@@ -87,19 +87,62 @@ function top8(p, jugadores) {
 }
 
 /* ---------- cuánto lo conocemos ---------- */
-const LLENO = 60, MITAD = 21, TEMAS = 7;
-const PESOS = { partidas: .30, rivales: .25, plan: .20, manos: .15, lados: .10 };
+/* Cuatro fuentes que valen lo mismo, miradas cruce por cruce: cada mazo tuyo contra los rivales más jugados, y cada rival contra tus mazos.
+   1. Tus partidas: haber enfrentado a ese mazo al menos tres veces.
+   2. Partidas de otros, en KaraBuddy o en YouTube: haber visto ganar y perder a tu mazo, o a uno parecido, contra ese.
+   3. Charlas: el agente de tu mazo habló con el espía de ese rival, en días distintos, y de ahí salieron recomendaciones.
+   4. Duelos en el Dojo: pesan más si entraste y dejaste comentarios.
+   Sin nada nuevo, la nota cae a la mitad cada 21 días, porque el meta cambia. */
+const APORTAN = { propias: 'Tus partidas', terceros: 'Partidas de otros', charlas: 'Charlas con los espías', duelos: 'Duelos en el Dojo' };
+const LLENA = { propias: 3, terceros: 4, resultados: 6, dias: 3, consejos: 5, duelos: 10, comentarios: 3 }, MITAD = 21, TEMAS = 7;
+/* de las partidas de otros, cuatro décimos salen de verlo ganar y perder contra cualquiera; el resto, de verlo contra los mazos que importan */
+const SUELTAS = .4;
+/* cuánto se parece el mazo de una grabación a otro: 1 si es el mismo líder con el mismo color; la mitad si comparte el líder, o el color y los aspectos del líder */
+const aspectosDe = l => [...(carta(l)?.a || '')].sort().join('');
+const parecido = (z, m) => { const l = uno(z.l), c = colorBase(z.b); return l === m.l ? c === m.c ? 1 : .5 : c === m.c && aspectosDe(l) === aspectosDe(m.l) ? .5 : 0; };
+let _parec = new WeakMap(); const _pares = new Map(); memoria.alTocar(t => { if (t === 'rival' || t === 'cartas') _parec = new WeakMap(); if (t !== 'medida' && t !== 'medicion') _pares.clear(); });
+const parecidos = z => { let r = _parec.get(z); if (!r) _parec.set(z, r = Object.entries(DEL_META()).map(([id, m]) => [id, parecido(z, m)]).filter(x => x[1])); return r; };
+/* lo que sabemos de un mazo contra cada rival, contado por fuente */
+function paresDe(a) {
+  if (_pares.has(a)) return _pares.get(a); const A = mazo(a), R = {}; if (!A) return R; const de = b => R[b] ||= { propias: 0, otras: 0, g: 0, p: 0, dias: new Set(), consejos: 0, duelos: 0, comentarios: 0, ultima: '' }, visto = (x, f) => { const d = f && esDia(f) ? elDia(f) : ''; if (d > x.ultima) x.ultima = d; };
+  if (A.mio) for (const [b, x] of Object.entries(mias(a))) if (b !== 'resto') { de(b).propias = x.g + x.p; visto(de(b), x.f); }
+  for (const g of partidas()) if (!g.yo) for (const s of ['a', 'b']) { const w = parecido(g[s], A); if (w) for (const [b, v] of parecidos(g[otroLado(s)])) { const x = de(b); x.otras += w * v; if (g.gana) x[g.gana === s ? 'g' : 'p'] += w * v; visto(x, g.f); } }
+  /* las que miró tu bot sin guardarlas, como las de un video comentado: contra quién, cuántas ganó y cuántas perdió. Las anota el agente de tu mazo o el espía, y no se cuentan dos veces */
+  const anotado = new Map(), suma = (b, g, p) => { const z = anotado.get(b) || [0, 0]; anotado.set(b, [Math.max(z[0], nro(g)), Math.max(z[1], nro(p))]); }, E = objeto(doc('estudio/' + a)) ? doc('estudio/' + a) : {};
+  for (const [b, z] of Object.entries(objeto(E.contra) ? E.contra : {})) suma(b, ...lista_(z)); for (const [b, e] of docs('estudio')) if (objeto(e?.contra) && e.contra[a]) { const [g, p] = lista_(e.contra[a]); suma(b, p, g); }
+  for (const [b, [g, p]] of anotado) { const x = de(b); x.otras += g + p; x.g += g; x.p += p; visto(x, E.ultima); } for (const b of lista_(E.rivales)) if (typeof b === 'string' && !anotado.has(b)) de(b).otras += LLENA.terceros / 2;
+  for (const [k, c] of docs('dialogo/' + a)) { const [b, d] = k.split('/'); if (!objeto(c) || !b) continue; const x = de(b); x.dias.add(d || elDia(c.f)); x.consejos += lista_(c.recomienda).length; visto(x, c.f || d); }
+  for (const [b, c] of docs('cruce/' + a)) if (objeto(c)) { const n = lista_(c.ganar).length + lista_(c.consejos).length, x = de(b); if (n) { x.dias.add(c.f ? elDia(c.f) : 'plan'); x.consejos += n; visto(x, c.f); } }
+  for (const [b, z] of Object.entries(practicaDe(a).contra || {})) de(b).duelos = nro(z?.[0]);
+  for (const [b, n] of comentariosDe(a)) de(b).comentarios = n; for (const x of Object.values(R)) x.dias = x.dias.size; _pares.set(a, R); return R;
+}
+/* cuánto vale cada fuente en un cruce, de 0 a 1 */
+const VACIO = { propias: 0, otras: 0, g: 0, p: 0, dias: 0, consejos: 0, duelos: 0, comentarios: 0, ultima: '' }, hasta1 = (x, n) => Math.min(1, x / n);
+const valen = x => ({ propias: hasta1(x.propias, LLENA.propias), terceros: .5 * hasta1(x.otras, LLENA.terceros) + .25 * hasta1(x.g, 1) + .25 * hasta1(x.p, 1), charlas: .5 * hasta1(x.dias, LLENA.dias) + .5 * hasta1(x.consejos, LLENA.consejos), duelos: .6 * hasta1(x.duelos, LLENA.duelos) + .4 * hasta1(x.comentarios, LLENA.comentarios) });
+/* contra quién se mide cada mazo: los tuyos, contra los más jugados; los rivales, contra los tuyos */
+const contrarios = id => { const m = mazo(id), l = m.mio ? masJugados(TEMAS).filter(k => k !== m.publico) : misMazos().filter(k => mazo(k).publico !== id); return l.length ? l : masJugados(TEMAS).filter(k => k !== id); };
 function conoce(id) {
-  const m = mazo(id); if (!m) return null; const l = partidasDe(id), e = doc('estudio/' + id), x = objeto(e) ? e : {}, top = masJugados(TEMAS), cubre = {};
-  let gan = nro(x.ganadas), tot = nro(x.partidas), ult = texto(x.ultima, 10);
-  for (const [g, s] of l) { tot++; if (g.gana === s) gan++; if ((g.f || '') > ult) ult = g.f; const o = quienEs(g[otroLado(s)]).id; if (o) cubre[o] = (cubre[o] || 0) + 1; }
-  for (const o of lista_(x.rivales)) cubre[o] = (cubre[o] || 0) + 2;
-  const vistos = top.filter(k => k !== m.publico), con = vistos.filter(k => (cubre[k] || 0) >= 2), informes = nro(x.informes), per = tot - gan;
-  const cr = m.mio ? vistos.map(k => doc(`cruce/${id}/${k}`)).filter(objeto) : [], plan = m.mio ? cr.filter(c => objeto(c.side) || lista_(c.ganar).length).length / vistos.length : (m.m ? .5 : 0) + Math.min(.5, informes / 10);
-  const F = m.mio ? null : ficha(id), manos = m.mio ? cr.filter(c => objeto(c.mano) && Object.keys(c.mano).length >= 3 || c.gana || c.pierde).length / vistos.length : F ? Math.min(1, F.mano.slice(0, 6).filter(h => h.n >= 5).length / 6) : 0;
-  const p = { partidas: Math.min(1, (tot + 2 * informes) / LLENO), rivales: vistos.length ? con.length / vistos.length : 0, plan, manos, lados: tot ? Math.min(1, Math.min(gan, per) / tot / .35) : 0 };
-  const base = Object.keys(PESOS).reduce((s, k) => s + PESOS[k] * p[k], 0), dias = diasDesde(ult), fresco = ult ? .5 ** (dias / MITAD) : 0;
-  return { id, nota: 10 * base * fresco, base: 10 * base, fresco, dias, p, partidas: tot, ganadas: gan, informes, ultima: ult, faltan: vistos.filter(k => !con.includes(k)), cubiertos: con.length, deTantos: vistos.length };
+  const m = mazo(id); if (!m) return null; const e = doc('estudio/' + id), x = objeto(e) ? e : {}, l = partidasDe(id), espia = !m.mio && misMazos().length > 0;
+  const pares = contrarios(id).map(k => { const y = (espia ? paresDe(k)[id] : paresDe(id)[k]) || VACIO; return { con: k, ...y, v: valen(y) }; }), p = Object.fromEntries(Object.keys(APORTAN).map(f => [f, pares.length ? pares.reduce((s, y) => s + y.v[f], 0) / pares.length : 0]));
+  /* las de otros contra cualquiera, y a un rival, cuántas veces lo enfrentaste con el mazo que sea */
+  const ajenas = l.filter(([g]) => !g.yo && g.gana), otras = { g: nro(x.ganadas) + ajenas.filter(([g, s]) => g.gana === s).length, p: Math.max(0, nro(x.partidas) - nro(x.ganadas)) + ajenas.filter(([g, s]) => g.gana !== s).length }, suelto = .5 * hasta1(otras.g, LLENA.resultados) + .5 * hasta1(otras.p, LLENA.resultados);
+  const veces = espia ? Math.max(pares.reduce((s, y) => s + y.propias, 0), l.filter(([g, s]) => g.yo && g.yo !== s).length) : null; p.terceros = SUELTAS * suelto + (1 - SUELTAS) * p.terceros; if (espia) p.propias = hasta1(veces, LLENA.propias);
+  let gan = nro(x.ganadas), tot = nro(x.partidas), ult = [texto(x.ultima, 10), practicaDe(id).f ? elDia(practicaDe(id).f) : '', ...pares.map(y => y.ultima)].sort().at(-1); for (const [g, s] of l) { tot++; if (g.gana === s) gan++; if ((g.f || '') > ult) ult = g.f; }
+  const base = 2.5 * Object.values(p).reduce((s, v) => s + v, 0), dias = diasDesde(ult), fresco = ult ? .5 ** (dias / MITAD) : 0, vista = y => y.propias + y.otras >= 2;
+  return { id, nota: base * fresco, base, fresco, dias, p, pares, otras, suelto, veces, partidas: tot, ganadas: gan, informes: nro(x.informes), ultima: ult, faltan: pares.filter(y => !vista(y)).map(y => y.con), cubiertos: pares.filter(vista).length, deTantos: pares.length };
+}
+/* qué conviene conseguir para conocerlo mejor, de lo que más suma a lo que menos: { fuente, con, t, suma } */
+function leFalta(id, cuantas = 4, fuentes = Object.keys(APORTAN)) {
+  const c = conoce(id); if (!c?.pares.length) return []; const mio = !!mazo(id).mio, n = k => mazo(k).n, van = (x, de) => x ? `van ${num(x, x % 1 ? 1 : 0)} de ${de}` : `todavía ninguna de ${de}`, N = c.pares.length, R = LLENA.resultados, l = [];
+  if (fuentes.includes('terceros') && c.suelto < .999) l.push({ fuente: 'terceros', con: '', t: `Partidas de otros con ${n(id)}, contra cualquiera: ${Math.min(R, c.otras.g)} de ${R} ganadas y ${Math.min(R, c.otras.p)} de ${R} perdidas`, suma: 2.5 * SUELTAS * (1 - c.suelto), pesa: (1 - c.suelto) * 1.5 });
+  if (fuentes.includes('propias') && c.veces != null && c.p.propias < .999) l.push({ fuente: 'propias', con: '', t: `Enfrentar a ${n(id)} con cualquiera de tus mazos: ${van(c.veces, LLENA.propias)}`, suma: 2.5 * (1 - c.p.propias), pesa: (1 - c.p.propias) * Math.sqrt(.5 + (meta().uso[id] || 0)) });
+  for (const y of c.pares) {
+    const [a, b] = mio ? [n(id), n(y.con)] : [n(y.con), n(id)], res = [y.g < 1 && `ver ganar a ${a}`, y.p < 1 && `verlo perder`].filter(Boolean), dice = {
+      propias: `Jugar ${a} contra ${b}: ${van(y.propias, LLENA.propias)}`, terceros: `Partidas de otros, ${a} contra ${b}: ${van(y.otras, LLENA.terceros)}${res.length ? `. Falta ${res.join(' y ')}` : ''}`,
+      charlas: `Que hablen el agente de ${a} y el espía de ${b}: ${cant(y.dias, 'día', 'días')} de ${LLENA.dias} y ${cant(y.consejos, 'recomendación', 'recomendaciones')} de ${LLENA.consejos}`, duelos: `Duelos en el Dojo, ${a} contra ${b}: ${cant(y.duelos, 'jugado', 'jugados')} de ${LLENA.duelos}, con ${cant(y.comentarios, 'comentario tuyo', 'comentarios tuyos')} de ${LLENA.comentarios}` };
+    for (const f of fuentes) if (y.v[f] < .999 && !(f === 'propias' && c.veces != null)) l.push({ fuente: f, con: y.con, t: dice[f], suma: 2.5 * (f === 'terceros' ? 1 - SUELTAS : 1) * (1 - y.v[f]) / N, pesa: (1 - y.v[f]) * Math.sqrt(.5 + (meta().uso[mio ? y.con : id] || 0)) });
+  }
+  return l.sort((x, y) => y.pesa - x.pesa).slice(0, cuantas);
 }
 const NIVEL = t => t < .5 ? 'Todavía nadie lo estudió' : t < 3 ? 'Recién empieza' : t < 5 ? 'Conoce lo básico' : t < 7 ? 'Lo conoce bien' : t < 9 ? 'Lo conoce a fondo' : 'Conoce todo lo que se juega hoy';
 const diez = v => v >= 9.95 ? '10' : num(v);

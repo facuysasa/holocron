@@ -38,8 +38,8 @@ const Conexion = (() => {
     ocupada = false; if (otra) { otra = false; reloj = setTimeout(vuelta, 400); return; }
     if (!document.hidden && est !== 'revocada' && est !== 'vencida') reloj = setTimeout(vuelta, est === 'espera' ? 3000 : est !== 'bien' ? tarda * 1000 : cadaCuanto());
   }
-  /* mientras esperás una respuesta mira seguido; con el chat abierto, cada quince segundos; si no, una vez por minuto */
-  const cadaCuanto = () => { const e = esperando(), m = e ? minutos(e[1].f) : 99; return m < 4 ? 3000 : m < 30 ? 6000 : document.body.dataset.vista === 'chat' ? 15000 : 60000; };
+  /* mientras esperás una respuesta mira seguido; con Dooku mirando tu partida, cada seis segundos; con un chat a la vista, cada quince; si no, una vez por minuto */
+  const cadaCuanto = () => { const e = sinRespuesta()[0]?.[1], m = e ? minutos(e[1].f) : 99, v = document.body.dataset.vista; return m < 4 ? 3000 : m < 30 || v === 'mesa' && despierto() ? 6000 : ['chat', 'mesa', 'dojo', 'repeticion'].includes(v) ? 15000 : 60000; };
   async function mirarEquipos() { if (est !== 'bien') return; try { equipos = await con('equipos'); pintar('cxEquipos', 'cxGrok'); } catch { } }
 
   /* el timbre que despierta a tu Yoda: si está puesto, cuándo sonó y qué contestó Grok. Una base vieja solo dice si está */

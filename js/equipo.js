@@ -1,7 +1,7 @@
 /* Equipo: quiénes son, qué hace cada uno y con quién habla. Los agentes de mazos se arman solos:
    los tuyos salen de tu memoria («mio/…») y los rivales, de la lista del meta. */
 const EQUIPOS = {
-  centro:     { n: 'Yoda y Grogu',          color: 'oro' },
+  centro:     { n: 'Yoda, Grogu y Dooku',   color: 'oro' },
   hyperspace: { n: 'Hyperspace',            color: 'azul',     hace: 'Buscan y se adelantan' },
   consejo:    { n: 'Consejo Jedi',          color: 'verde',    hace: 'Entrenan tus mazos' },
   mando:      { n: 'Imperial High Command', color: 'rojo',     hace: 'Espían a tus rivales' },
@@ -18,9 +18,10 @@ const espias = () => plantel('mando');
 
 /* nombre, equipo, rol, qué hace, cuándo despierta, con quién habla, cómo se mide, por qué se llama así */
 const AGENTES = {
-  vos:      { n: 'Vos', eq: 'centro', rol: 'Jugás y decidís', hace: 'Hablás con Yoda y con Grogu, nadie más. Aprobás los cambios y subís tus partidas.', cuando: 'Cuando quieras', habla: ['yoda', 'grogu'] },
-  yoda:     { n: 'Yoda', eq: 'centro', rol: 'Líder del sistema', hace: 'Junta lo que descubrió cada equipo, elige lo que más te sirve y te lo propone. También te trae los cambios que el sistema pide para sí mismo.', cuando: 'Cada vez que encuentra algo bueno para vos, cualquier día, y cuando le escribís', habla: ['vos', 'r2d2', 'windu', 'thrawn', 'quigon'], mide: 'Cuántas de sus propuestas aceptaste y cuántas funcionaron', porque: 'Maestro de maestros: enseña con pocas palabras.' },
-  grogu:    { n: 'Grogu', eq: 'centro', rol: 'El que pregunta', hace: 'Junta las dudas de todos los agentes, descarta las repetidas y te hace pocas preguntas cortas.', cuando: 'Cuando hay dudas. Hasta ocho por día mientras Qui-Gon te conoce poco; después, tres', habla: ['vos', 'windu', 'thrawn', 'ahsoka', 'han'], mide: 'Dudas resueltas por semana', porque: 'Curioso por naturaleza: todo lo quiere mirar de cerca.' },
+  vos:      { n: 'Vos', eq: 'centro', rol: 'Jugás y decidís', hace: 'Hablás con Yoda y con Grogu, y en el Dojo con Dooku. Aprobás los cambios, subís tus partidas y les explicás a los agentes qué jugarías distinto.', cuando: 'Cuando quieras', habla: ['yoda', 'grogu', 'dooku'] },
+  yoda:     { n: 'Yoda', eq: 'centro', rol: 'Líder del sistema', hace: 'Junta lo que descubrió cada equipo, elige lo que más te sirve y te lo propone. También te trae los cambios que el sistema pide para sí mismo.', cuando: 'Cada vez que encuentra algo bueno para vos, cualquier día, y cuando le escribís', habla: ['vos', 'dooku', 'r2d2', 'windu', 'thrawn', 'quigon'], mide: 'Cuántas de sus propuestas aceptaste y cuántas funcionaron', porque: 'Maestro de maestros: enseña con pocas palabras.' },
+  grogu:    { n: 'Grogu', eq: 'centro', rol: 'El que pregunta', hace: 'Junta las dudas de todos los agentes, descarta las repetidas y te hace pocas preguntas cortas.', cuando: 'Cuando hay dudas. Hasta ocho por día mientras Qui-Gon te conoce poco; después, tres', habla: ['vos', 'dooku', 'windu', 'thrawn', 'ahsoka', 'han'], mide: 'Dudas resueltas por semana', porque: 'Curioso por naturaleza: todo lo quiere mirar de cerca.' },
+  dooku:    { n: 'Conde Dooku', eq: 'centro', rol: 'Maestro del Dojo', hace: 'Te acompaña en la mesa: contesta lo que le preguntás y marca las jugadas raras. Propone los duelos, y cuando terminan critica cómo jugó la IA de los dos lados y busca errores que se repiten en varios mazos. Es un control cruzado: le lleva cada lección al agente de ese mazo, que decide qué corregir. Si no se ponen de acuerdo, te preguntan a vos.', cuando: 'Todos los días a las 18, y cada vez que jugás o mirás una partida en el Dojo', habla: ['vos', 'yoda', 'grogu', 'windu', 'thrawn', 'MIOS', 'ESPIAS'], mide: 'Que la IA juegue mejor: cuántas lecciones tuyas y de él ya aprendió', porque: 'Fue Maestro Jedi y es un duelista temido: conoce los dos bandos.' },
 
   r2d2:     { n: 'R2-D2', eq: 'hyperspace', jefe: true, rol: 'Líder de Hyperspace', hace: 'En cada vuelta junta lo nuevo que nadie leyó ni vio, incluido lo que le dejás vos, y lo asigna según los pedidos, el modo y el momento de la semana. También lleva lo que nadie pidió: si aparece algo que a un líder le sirve y todavía no conoce, se lo acerca igual.', cuando: 'Al empezar cada vuelta, varias por día', habla: ['yoda', 'windu', 'thrawn', 'quigon', 'k2so', 'bb8', 'c3po', 'l337', 'gnk', 'huyang'], mide: 'Cuánto de lo nuevo se vio, y cuántos hallazgos sin pedir sirvieron', porque: 'Siempre lleva el mensaje justo a quien lo necesita.' },
   k2so:     { n: 'K-2SO', eq: 'hyperspace', rol: 'Estadísticas', hace: 'Compara las tablas del meta de hoy con las de ayer. Avisa cuando un mazo sube, baja o aparece, siempre con la probabilidad al lado.', cuando: 'En cada vuelta', habla: ['r2d2', 'thrawn', 'l337'], mide: 'Cambios del meta avisados a tiempo', porque: 'Nunca se guarda una probabilidad, aunque duela.' },
@@ -33,7 +34,7 @@ const AGENTES = {
   windu:    { n: 'Mace Windu', eq: 'consejo', jefe: true, rol: 'Líder del Consejo Jedi', hace: 'Busca dos cosas: conocer a fondo cada mazo tuyo viéndolo en acción, y encontrar cambios que suban su chance de ganar. Decide qué mazo estudia primero y contra qué rival.', cuando: 'En cada vuelta, después de R2-D2', habla: ['yoda', 'r2d2', 'thrawn', 'quigon', 'MIOS'], mide: 'Cuánto subió en la semana la chance de cada mazo tuyo, y cuánto más lo conocemos', porque: 'Es del Consejo y es exigente: no regala un diez.' },
   jocasta:  { n: 'Jocasta Nu', eq: 'consejo', rol: 'Reglas y legalidad', hace: 'Lee las reglas, las aclaraciones oficiales y las suspensiones. Revisa que cada consejo y cada cambio de lista sea legal antes de que te llegue. Cuando un agente no entiende cómo funciona una carta o un combo, se lo explica con el texto y la regla.', cuando: 'Antes de cada consejo, y cuando cambia una regla', habla: ['windu', 'thrawn', 'c3po', 'grogu', 'MIOS'], mide: 'Consejos que te llegaron sin un error de reglas', porque: 'Cuida los archivos del Templo Jedi: si algo está escrito, sabe dónde.' },
   vacante:  { n: 'Próximo mazo', eq: 'consejo', rol: 'Un lugar libre', hace: 'Windu crea un agente nuevo cada vez que aprobás un mazo que te trajo Qui-Gon.', cuando: 'Cuando lo aprobás', habla: ['windu', 'quigon'] },
-  dojo:     { n: 'Dojo', eq: 'consejo', rol: 'Donde se cruzan', hace: 'Tu mazo y el espía de un rival repasan partidas reales, mano por mano, hasta encontrar qué cambiar. Si autorizás una batalla, además se enfrentan en la mesa.', cuando: 'Cuando Windu pide un cruce o autorizás una batalla', habla: ['MIOS', 'ESPIAS'], mide: 'Consejos que mejoraron un cruce' },
+  dojo:     { n: 'Dojo', eq: 'consejo', rol: 'Donde se cruzan', hace: 'Tu mazo y el espía de un rival repasan partidas reales, mano por mano, hasta encontrar qué cambiar. Si autorizás una batalla, además se enfrentan en la mesa.', cuando: 'Cuando Windu pide un cruce o autorizás una batalla', habla: ['dooku', 'MIOS', 'ESPIAS'], mide: 'Consejos que mejoraron un cruce' },
 
   thrawn:   { n: 'Thrawn', eq: 'mando', jefe: true, rol: 'Líder del High Command', hace: 'Elige los mazos más jugados del meta y exige que su espía los conozca a fondo y siga sumando. Si aparece un rival nuevo, propone crear otro espía.', cuando: 'En cada vuelta, después de R2-D2', habla: ['yoda', 'r2d2', 'windu', 'k2so', 'ESPIAS'], mide: 'El rival importante que menos conocemos', porque: 'Estudia a su rival hasta entenderlo mejor que él mismo.' },
 
@@ -50,12 +51,12 @@ function agente(id) {
   const m = mazo(id); if (!m && j.n && EQUIPOS[j.eq]) return { id, n: texto(j.n, 40), eq: j.eq, color: EQUIPOS[j.eq].color, rol: '', hace: '', cuando: '', porque: texto(j.porque, 300), ...cambio, habla: [...new Set([JEFES[j.eq], ...lista_(j.habla).map(x => texto(x, 30))])].filter(x => x && x !== id).slice(0, 12) };
   if (!m) return { id, n: texto(id, 40) || 'Alguien', eq: 'centro', color: 'gris', rol: '', hace: '', cuando: '', habla: [] };
   const c = COLOR_DE(m.c), base = { id, n: m.n, color: c, lider: m.l, mazo: true, porque: 'Es el líder del mazo y el color de su base.' };
-  if (m.mio) return { ...base, eq: 'consejo', rol: 'Tu mazo', hace: 'Estudia sus triunfos y sus derrotas, hace la matemática de tu lista y busca sus combos. Arma su mano por mano y su side contra cada rival, y escribe la hoja con la que juega en el Dojo. Después mira cómo jugaste y corrige.', cuando: 'Cuando Windu lo llama, y cada vez que traés una partida', habla: ['windu', 'bb8', 'jocasta', 'dojo'], mide: 'Cuánto lo conocemos y cuánto sube su chance de ganar', ...cambio };
-  return { ...base, eq: 'mando', rol: espias().includes(id) ? 'Espía de ese mazo' : 'Rival sin espía propio', hace: `Conoce cómo gana y cómo pierde ${m.n}, la matemática de su lista, sus combos, qué cartas le duelen y de cuáles cuidarte. Escribe la hoja con la que la IA lo juega contra vos en el Dojo.${m.uso ? ` Es ${num(m.uso)} de cada 100 partidas del meta.` : ''}`, cuando: 'En cada vuelta que trae algo de su mazo', habla: ['thrawn', 'bb8', 'dojo'], mide: 'Cuánto conoce a ese mazo, de 0 a 10', ...cambio };
+  if (m.mio) return { ...base, eq: 'consejo', rol: 'Tu mazo', hace: 'Estudia sus triunfos y sus derrotas, hace la matemática de tu lista y busca sus combos. Arma su mano por mano y su side contra cada rival, y escribe la hoja con la que juega en el Dojo. Charla con los espías del High Command, mira cómo jugaste y corrige con cada lección que le das.', cuando: 'Cuando Windu lo llama, cada vez que traés una partida y cada vez que le dejás una lección', habla: ['windu', 'dooku', 'bb8', 'jocasta', 'ESPIAS'], mide: 'Cuánto lo conocemos y cuánto sube su chance de ganar', ...cambio };
+  return { ...base, eq: 'mando', rol: espias().includes(id) ? 'Espía de ese mazo' : 'Rival sin espía propio', hace: `Conoce cómo gana y cómo pierde ${m.n}, la matemática de su lista, sus combos, qué cartas le duelen y de cuáles cuidarte. Escribe la hoja con la que la IA lo juega contra vos en el Dojo, y charla con los agentes de tus mazos para que sepan cómo ganarle.${m.uso ? ` Es ${num(m.uso)} de cada 100 partidas del meta.` : ''}`, cuando: 'En cada vuelta que trae algo de su mazo', habla: ['thrawn', 'dooku', 'bb8', 'MIOS'], mide: 'Cuánto conoce a ese mazo, de 0 a 10', ...cambio };
 }
 const colorDe = id => agente(id).color;
 const hablaCon = id => [...new Set((agente(id).habla || []).flatMap(x => x === 'MIOS' ? misMazos() : x === 'ESPIAS' ? espias() : [x]))];
-const cuantosSomos = () => Object.keys(JEFES).reduce((s, k) => s + plantel(k).length + 1, 2);
+const cuantosSomos = () => Object.keys(JEFES).reduce((s, k) => s + plantel(k).length + 1, 3);
 
 const MODOS = {
   recruiting: { n: 'Recruiting', d: 'Buscar mazos nuevos que te gusten', primero: ['anakin', 'ahsoka', 'grievous', 'l337'], t: 'Qui-Gon va primero en la fila. Tus mazos siguen estudiando con lo que sobra de cada vuelta.' },
@@ -84,6 +85,14 @@ const HISTORIAS = [
     [['yoda'], ['vos'], 'Yoda te lo propone con un pronóstico: cuánto debería subir y en cuántas partidas se mide.'],
     [['vos'], ['TU'], 'Jugás y traés tus partidas. La app mira sola en cuáles lo aplicaste y cómo te fue.'],
     [['windu'], ['huyang'], 'Si se cumplió, queda guardado como dato. Si no, se anota qué se corrige, y eso cambia lo que se mira en la próxima vuelta.'] ] },
+  { id: 'leccion', n: 'Una lección tuya', pasos: [
+    [['vos'], ['dooku'], 'Mirás una partida del Dojo y ves una jugada mal hecha. La tocás y le decís a Dooku qué hubieras hecho vos, y por qué.'],
+    [['dooku'], ['TU'], 'Dooku te contesta ahí mismo y le lleva la lección al agente de ese mazo, con la mesa tal como estaba.'],
+    [['TU'], ['jocasta'], 'El agente corrige su hoja. Si la duda es de reglas, la revisa Jocasta Nu.'],
+    [['TU'], ['dooku'], 'La IA vuelve a esa misma mesa con la hoja corregida. Si ahora juega lo que le enseñaste, la lección queda aprendida.'],
+    [['dooku'], ['TU', 'mace'], 'Dooku también critica por su cuenta, de los dos lados, y busca errores que se repiten en varios mazos.'],
+    [['dooku'], ['grogu'], 'Si Dooku y el agente no se ponen de acuerdo, no lo deciden solos.'],
+    [['grogu'], ['vos'], 'Grogu te cuenta las dos miradas y te pregunta quién tiene razón.'] ] },
   { id: 'sugerido', n: 'Lo que dejás vos', pasos: [
     [['vos'], ['r2d2'], 'Dejás un enlace en Hyperspace: un video, una partida, una nota.'],
     [['r2d2'], ['gnk'], 'R2-D2 le pregunta a GNK si queda cupo hoy. Si no queda, pasa a la cola de mañana, primero en la fila.'],
@@ -100,7 +109,7 @@ const HISTORIAS = [
   { id: 'chance', n: 'Subir la chance', pasos: [
     [['windu'], ['TU'], 'Windu mira en qué rival se pierden más puntos: el que más te cruzás y menos le ganás.'],
     [['thrawn'], ['mace'], 'Le pide a Thrawn el espía de ese rival, con sus partidas ganadas y perdidas.'],
-    [['TU', 'mace'], ['dojo'], 'En el dojo repasan las partidas mano por mano y buscan qué cambiar: una carta, el side o la forma de jugarlo.'],
+    [['TU', 'mace'], ['dooku'], 'Los dos charlan, y en el Dojo Dooku los pone frente a frente. Buscan qué cambiar: una carta, el side o la forma de jugarlo.'],
     [['windu'], ['yoda'], 'Windu calcula cuánto subiría tu chance y se lo cuenta a Yoda.'],
     [['yoda'], ['vos'], 'Yoda te lo propone con las partidas que lo respaldan. Vos lo probás.'],
     [['vos'], ['windu'], 'Con tus resultados se vuelve a calcular. Así se mide a Windu: cuánto subió la chance en la semana.'] ] },

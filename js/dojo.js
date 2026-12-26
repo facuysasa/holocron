@@ -1,4 +1,4 @@
-/* El Dojo: una mesa propia donde se enfrentan dos mazos con las reglas completas. Se juega de tres formas: vos contra la IA, IA contra IA, y batallas que propone Yoda y autorizás vos.
+/* El Dojo: una mesa propia donde se enfrentan dos mazos con las reglas completas. Es del Conde Dooku. Se juega de tres formas: vos contra la IA, IA contra IA, y batallas que propone él y autorizás vos.
    En las tres, cada mazo juega con lo que sabe su agente. Acá está lo que comparten la app y el bot: ese saber, lo que deja cada partida, qué batalla conviene y en qué anda cada una. */
 
 /* un mazo, con lo que necesita la mesa para jugarlo */
@@ -9,7 +9,7 @@ const delMazo = id => { const m = mazo(id); return { id, n: m.n, l: m.l, b: m.b,
    practica/<mazo> es lo que aprendió jugando acá: una corrección chica por carta, que se mueve un poco con cada partida */
 const hojaDe = id => { const d = doc('hoja/' + id); return objeto(d) ? d : HOJAS_BASE[id] || null; };
 const practicaDe = id => { const d = doc('practica/' + id); return objeto(d) ? d : { n: 0, g: 0, contra: {}, d: {} }; };
-const saberDojo = id => ({ hoja: hojaDe(id), practica: { d: practicaDe(id).d }, combos: combosDe(id).map(([, c]) => ({ cartas: lista_(c.cartas), fuerza: nro(c.fuerza, 2) })) });
+const saberDojo = (id, conLecciones = true) => ({ hoja: conLecciones ? { ...hojaDe(id), reglas: reglasDojo(id) } : hojaDe(id), practica: { d: practicaDe(id).d }, combos: combosDe(id).map(([, c]) => ({ cartas: lista_(c.cartas), fuerza: nro(c.fuerza, 2) })) });
 /* los combos que conoce: los que aprendió mirando partidas y los que están en su hoja, sin repetir */
 function combosDojo(id) { const r = new Map(), pone = x => { const c = lista_(x.cartas).filter(k => /^[A-Z0-9]+:\d+$/.test(k)), k = c.slice().sort().join(); if (c.length > 1 && !r.has(k)) r.set(k, { n: texto(x.n, 90) || c.map(nombreCarta).join(' con '), cartas: c, que: texto(x.que, 400) }); }; combosDe(id).forEach(([, c]) => pone(c)); lista_(hojaDe(id)?.combos).filter(objeto).forEach(pone); return [...r.values()]; }
 /* qué tan preparado llega, para contarlo en la pantalla */
@@ -70,9 +70,91 @@ function paraMirar(lista, cuantas = 2) {
   return r;
 }
 
+/* ---------- una mesa y una jugada, en palabras ---------- */
+/* las fichas no son cartas de la lista: el motor las llama así */
+const FICHAS = { 'ficha:battle-droid': 'Battle Droid', 'ficha:clone-trooper': 'Clone Trooper', 'ficha:tie-fighter': 'TIE Fighter', 'ficha:xwing': 'X-Wing', 'ficha:spy': 'Spy', 'ficha:mandalorian': 'Mandalorian', 'ficha:beast': 'Beast', 'ficha:shield': 'Escudo', 'ficha:experience': 'Experiencia', 'ficha:advantage': 'Ventaja', 'ficha:weakness': 'Debilidad' };
+const nombreEnMesa = c => FICHAS[c] || nombreCarta(c);
+/* la mesa en palabras, como la ve quien mira. Va con cada mensaje, para que Dooku sepa de qué se habla sin tener la partida adelante. En una partida en juego no dice qué tiene la IA en la mano */
+function mesaEnPalabras(z, ver) {
+  const u = x => `${x.n || nombreEnMesa(x.c)} ${x.p}/${x.v - x.d}${x.ag ? ' agotada' : ''}${x.cen ? ' centinela' : ''}${x.mej?.length ? ` con ${unirY(x.mej.map(y => y.n || nombreEnMesa(y.c)))}` : ''}`;
+  return ['a', 'b'].map(l => {
+    const x = ver[l], m = [...x.tierra, ...x.espacio].map(u), mano = z.vivo && z.yo && l !== z.yo ? [] : x.mano.filter(Boolean).map(c => c.n || nombreEnMesa(c.c));
+    return `${z.yo === l ? 'El jugador, con ' : z.yo ? 'La IA, con ' : ''}${z.datos[l].n}: base en ${Math.max(0, x.base)}, ${x.rec[0]} de ${x.rec[1]} recursos libres, ${mano.length ? `en la mano ${unirY(mano)}` : cant(x.mano.length, 'carta en la mano', 'cartas en la mano')}, ${m.length ? `en la mesa ${m.join(', ')}` : 'nada en la mesa'}${x.lider?.enMesa ? ', líder desplegado' : ''}${x.ini ? ', con la iniciativa' : ''}.`;
+  }).join('\n');
+}
+/* con qué, a quién: «atacar a Baylan Skoll con Yaddle» */
+const blancoDicho = a => a === 'base' ? 'la base' : a === 'mibase' ? 'su propia base' : nombreEnMesa(texto(a, 60).split(' ').at(-1));
+const hacerDicho = (x, a) => { const n = x.con ? nombreEnMesa(x.con) : '', b = a || x.a?.at(-1) || '', d = b ? blancoDicho(b) : '', al = d && !/^(la|su) /.test(d) ? `a ${d}` : d; return { ataca: `atacar ${al || 'la base'} con ${n}`, juega: `jugar ${n}${d ? `, eligiendo ${al}` : ''}`, usa: `usar a ${n}${d ? `, eligiendo ${al}` : ''}`, despliega: 'desplegar a su líder', pasa: 'pasar', iniciativa: 'tomar la iniciativa' }[x.haz] || ''; };
+/* la acción sin su blanco: «Atacar con Yaddle» */
+const sinBlanco = x => ({ ataca: `atacar con ${nombreEnMesa(x.con)}`, juega: `jugar ${nombreEnMesa(x.con)}`, usa: `usar a ${nombreEnMesa(x.con)}` })[x.haz] || hacerDicho(x);
+/* una jugada de esas con lo que se elige adentro: como la entiende la IA (j) y en palabras (t). op: el blanco, o el texto del botón */
+const jugadaElegida = (x, op = '') => { const a = x.op.some(y => y.a === op) ? op : '', b = a || x.a?.at(-1) || ''; return { j: { haz: x.haz, ...(x.con ? { con: x.con } : {}), ...(b ? { a: [b] } : {}) }, t: x.op.length && !op ? sinBlanco(x) : a || !x.op.length ? hacerDicho(x, a) : `${sinBlanco(x)}, eligiendo «${op}»` }; };
+const blancosDe = x => { const m = new Map(); for (const y of x.op) { const k = y.a || y.t; if (k && !m.has(k)) m.set(k, y.a ? blancoDicho(y.a) + (/^propia /.test(y.a) && x.op.some(z => z.a === y.a.replace('propia', 'rival')) ? ', la suya' : '') : y.t); } return [...m]; };
+
+/* ---------- lo que le enseñás ---------- */
+/* leccion/<id>: una jugada que alguien marcó en el Dojo. { mazo: el que la jugó, rival, l: su lado, juego, n: la decisión, m: la mano, de: 'vos', 'dooku' o el agente que la marcó, v: 'mal' | 'bien', hizo: qué pasó, en palabras,
+   fue y mejor: la jugada y la que había que hacer, como { haz, con, a }, dice: esa jugada mejor en palabras, por: el porqué, f, datos y dec: para volver a armar esa mesa }. No se reescribe: si te arrepentís, queda con «fuera».
+   examen/<mazo>: { r: { <lección>: { f, ok, bien, de, hace, quien, no } } }. ok: con su hoja de hoy ya juega así. no: por qué su agente no está de acuerdo */
+const lecciones = (m = '') => docs('leccion').filter(([, x]) => objeto(x) && x.mazo && objeto(x.fue) && !x.fuera && (!m || x.mazo === m)).map(([id, x]) => ({ id, ...x })).sort((a, b) => fecha(b.f) - fecha(a.f));
+const examenDe = x => { const e = doc('examen/' + x.mazo)?.r?.[x.id]; return objeto(e) ? e : null; };
+/* en qué anda: anotada (la IA ya la respeta en ese cruce, y falta que su agente la estudie), respeta (volvió a esa mesa y le hizo caso), aprendida (volvió solo con su hoja y jugó bien), falla (su agente la trabajó y todavía no le sale), discute, o propuesta (la marcó Dooku u otro agente: la IA la usa recién cuando el de ese mazo la pasa a la hoja) */
+const comoVa = x => { const e = examenDe(x), p = objeto(x.prueba) ? x.prueba : null, h = deLaHoja(x); return e?.ok ? 'aprendida' : e?.no ? 'discute' : e && h ? 'falla' : x.de !== 'vos' && !h ? 'propuesta' : p ? p.ok ? 'respeta' : 'falla' : 'anotada'; };
+const COMO_VA = { anotada: 'Anotada', respeta: 'Ya la respeta', aprendida: 'Aprendida', falla: 'Todavía no le sale', discute: 'No está de acuerdo', propuesta: 'Propuesta' };
+/* las reglas de la hoja que salieron de esa lección */
+const deLaHoja = x => lista_(hojaDe(x.mazo)?.reglas).some(r => objeto(r) && [r.de].flat().includes(x.id));
+/* cuántas unidades hay de cada lado y cómo están las bases, desde un lado */
+const cuentaMesa = (ver, l) => { const o = l === 'a' ? 'b' : 'a', u = x => x.tierra.length + x.espacio.length; return { mias: u(ver[l]), suyas: u(ver[o]), mibase: ver[l].base, subase: ver[o].base }; };
+/* una lección dicha como regla: preferir la jugada buena y evitar la otra, contra ese rival y alrededor de esa mano. Vale desde que la escribís, y hasta que su agente la piense y ponga en la hoja una mejor.
+   Pasar y tomar la iniciativa no nombran ninguna carta: sin más, la IA lo haría siempre. Por eso esas valen solo en esa mano, con la mesa como estaba y con la otra carta disponible */
+function reglasDeLeccion(x) {
+  const m = Math.max(1, nro(x.m, 1)), M = objeto(x.mesa) ? x.mesa : null, suelta = j => ['pasa', 'iniciativa'].includes(j.haz), cuando = (j, otra) => !suelta(j) ? { desde: Math.max(1, m - 1), hasta: m + 1 } : { desde: m, hasta: m, ...(M ? { mias: [nro(M.mias), nro(M.mias)], suyas: [nro(M.suyas), nro(M.suyas)] } : {}), ...(otra?.con && otra.haz !== 'despliega' ? { hay: [otra.con] } : {}) };
+  const una = (j, v, otra) => objeto(j) && j.haz ? [{ haz: j.haz, ...(j.con ? { con: j.con } : {}), ...(lista_(j.a).length ? { a: texto(j.a[0], 40).split(' ').at(-1) } : {}), v, contra: [x.rival], ...cuando(j, otra), por: texto(x.por, 240) || 'Me lo enseñaste vos.', de: x.id }] : [];
+  const f = entre(1, nro(x.fuerza, x.v === 'bien' ? 2 : 3), 6); return x.v === 'bien' ? una(x.fue, f) : [...una(x.mejor, f, x.fue), ...una(x.fue, -f, x.mejor)];
+}
+/* todo lo que la IA respeta con ese mazo: las reglas de su hoja y tus lecciones que la hoja todavía no recogió. Las que propone un agente esperan a que el de ese mazo las apruebe */
+const reglasDojo = id => { const h = lista_(hojaDe(id)?.reglas).filter(objeto), ya = new Set(h.flatMap(r => [r.de].flat())); return [...h, ...lecciones(id).filter(x => x.de === 'vos' && !ya.has(x.id)).slice(0, 40).flatMap(reglasDeLeccion)]; };
+
+/* una regla, como la diría una persona: «Contra Mace azul, en la mano 4, prefiere atacar la base con Yaddle» */
+const BLANCO = { base: 'la base', mibase: 'su propia base', unidad: 'una unidad', lider: 'al líder', propia: 'una unidad propia', rival: 'una unidad del rival', chica: 'una unidad chica', grande: 'una unidad grande', centinela: 'al Centinela' };
+function reglaEnPalabras(r) {
+  const v = nro(r.v), c = x => [x].flat().filter(Boolean).map(k => BLANCO[k] || nombreCarta(uno(texto(k, 20)))), con = unirO(c(r.con)), a = unirO(c(r.a)), al = a && !/^(la|su|una|al) /.test(a) ? `a ${a}` : a, tope = ([x, y], n) => x == null || x < -90 ? `en ${y} o menos` : y == null || y > 90 ? `en ${x} o más` : `entre ${x} y ${y}`;
+  const hace = { ataca: `atacar${al ? ` ${al}` : ''}${con ? ` con ${con}` : ''}`, juega: `jugar ${con || 'una carta'}${al ? ` eligiendo ${al}` : ''}`, usa: `usar ${con || 'una habilidad'}${al ? ` eligiendo ${al}` : ''}`, despliega: 'desplegar a su líder', pasa: 'pasar', iniciativa: 'tomar la iniciativa' }[r.haz] || r.haz;
+  const d = nro(r.desde), h = nro(r.hasta), un = ([x, y]) => x === y ? x === 1 ? 'una unidad' : `${x} unidades` : x == null || x <= 0 ? y === 1 ? 'una unidad o ninguna' : `${y} unidades o menos` : y == null || y > 90 ? x === 1 ? 'al menos una unidad' : `${x} unidades o más` : `${x} a ${y} unidades`, nada = l => l[0] === 0 && l[1] === 0, si = [r.contra && [r.contra].flat().length && `contra ${unirO([r.contra].flat().map(k => mazo(k)?.n || k))}`, d && h && d === h ? `en la mano ${d}` : d > 1 && h ? `entre las manos ${d} y ${h}` : d > 1 ? `desde la mano ${d}` : h ? `hasta la mano ${h}` : '',
+    r.mibase && `con su base ${tope(r.mibase)}`, r.subase && `con la base del rival ${tope(r.subase)}`, r.mias && (nada(r.mias) ? 'sin unidades en la mesa' : `con ${un(r.mias)} en la mesa`), r.suyas && (nada(r.suyas) ? 'si el rival no tiene unidades' : `si el rival tiene ${un(r.suyas)}`), r.hay && `si tiene a ${unirY(c(r.hay))}`, r.falta && `si no tiene a ${unirO(c(r.falta))}`, r.enfrente && `si enfrente está ${unirY(c(r.enfrente))}`, r.ini === true && 'cuando tiene la iniciativa', r.ini === false && 'cuando no tiene la iniciativa'].filter(Boolean);
+  const q = v >= 2.5 ? ['pasa', 'iniciativa'].includes(r.haz) ? 'busca' : 'siempre que puede, busca' : v >= 1.5 ? 'prefiere' : v > 0 ? 'se inclina por' : v <= -2.5 ? 'no quiere' : v <= -1.5 ? 'evita' : 'trata de no'; return mayus([...si, `${q} ${hace}`].join(', ')) + '.';
+}
+const unirO = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + (/^h?o/i.test(a.at(-1)) ? ' u ' : ' o ') + a.at(-1);
+/* cuántos comentarios dejaste sobre ese mazo contra cada rival: las lecciones y lo que escribiste sobre una partida entre ellos. El mensaje que acompaña a una lección no se cuenta dos veces */
+function comentariosDe(a) { const r = new Map(), suma = (x, y) => { const o = x === a ? y : y === a ? x : ''; if (o) r.set(o, (r.get(o) || 0) + 1); }; for (const x of lecciones()) if (x.de === 'vos') suma(x.mazo, x.rival); for (const [, m] of docs('mensaje')) if (m?.de === 'vos' && objeto(m.mesa) && m.mesa.a && !m.mesa.leccion) suma(m.mesa.a, m.mesa.b); return r; }
+
+/* ---------- qué tan seguido hace eso ---------- */
+/* Lo que dicen las partidas grabadas de ese mazo sobre una jugada: { n: cuántas partidas son, t: [oraciones], raro: por qué llama la atención, si llama }. Siempre dice de cuántas sale, y con menos de cuatro no saca conclusiones */
+function habitual(id, { tipo, c = [], m = 0 } = {}) {
+  const M = mazo(id), l = M ? partidasDe(id).filter(([g]) => g.r?.length) : [], n = l.length, N = M?.n || '', k = c[0] && carta(c[0]) ? uno(c[0]) : '', q = k ? nombreCarta(k) : '', de = `${n === 1 ? 'la única partida grabada' : `las ${n} partidas grabadas`} de ${N}`; if (!M) return { n: 0, t: [], raro: '' };
+  if (!n) return { n, t: [`Todavía no tenemos partidas grabadas de ${N}.`], raro: '' }; if (['usa', 'pasa'].includes(tipo)) return { n, t: ['Las grabaciones no anotan cuándo se usa una habilidad ni cuándo se pasa, así que eso no lo puedo contar.'], raro: '' };
+  const evs = l.map(([g, s]) => ({ gana: g.gana === s, manos: g.r.length, e: g.r.flatMap(y => y.e.filter(e => e[0] === s).map(e => [y.n, e[1], e[2] ? uno(e[2]) : ''])) })), poco = n < 4, medio = v => v.slice().sort((a, b) => a - b)[v.length >> 1], cuantas_ = (x, de_) => `${x} de ${de_}`;
+  const cuando_ = v => { const o = v.slice().sort((a, b) => a - b), a = o[Math.floor((o.length - 1) * .25)], b = o[Math.ceil((o.length - 1) * .75)]; return v.length < 3 ? `en la mano ${unirY([...new Set(o)].map(String))}` : a === b ? `casi siempre en la mano ${a}` : `casi siempre entre la mano ${a} y la ${b}`; };
+  if (tipo === 'juega' && k) {
+    const si = evs.map(x => ({ ...x, m: x.e.find(e => e[1] === 'j' && e[2] === k)?.[0] })), van = si.filter(x => x.m), no = si.filter(x => !x.m), v = van.map(x => x.m); if (!van.length) return { n, t: [`En ${de}, nadie jugó a ${q}.`], raro: n >= 8 ? `En ${de}, nadie jugó a ${q}` : '' };
+    const g = van.filter(x => x.gana).length, o = no.filter(x => x.gana).length, raro = van.length >= 5 && m && m <= Math.min(...v) - 2 ? `Jugó a ${q} en la mano ${m}, y en ${de} nunca salió antes de la ${Math.min(...v)}` : '';
+    return { n, raro, t: [`En ${de}, ${q} salió en ${van.length === n ? n === 1 ? 'esa' : 'todas' : van.length}, ${cuando_(v)}.`, van.length >= 4 && no.length >= 4 ? `Ganó ${cuantas_(g, van.length)} cuando la jugó y ${cuantas_(o, no.length)} cuando no.` : van.length >= 4 ? `Ganó ${cuantas_(g, van.length)}.` : poco ? 'Son pocas para sacar conclusiones.' : ''].filter(Boolean) };
+  }
+  if (tipo === 'despliega') { const v = evs.map(x => x.e.find(e => e[1] === 'l')?.[0]).filter(Boolean); if (!v.length) return { n, t: [`En ${de}, no llegó a desplegar a su líder.`], raro: '' }; const x = medio(v), sin = n - v.length; return { n, t: [`En ${de}, desplegó a su líder en ${v.length === n ? 'todas' : v.length}, ${cuando_(v)}.`, sin && !poco ? `En ${sin === 1 ? 'una terminó' : `${sin} terminó`} antes de desplegarlo.` : ''].filter(Boolean), raro: v.length >= 5 && m && Math.abs(m - x) >= 2 ? `Desplegó a su líder en la mano ${m}, y en ${de} lo normal es la ${x}` : '' }; }
+  if (tipo === 'ataca' && k) {
+    const base = evs.reduce((s, x) => s + x.e.filter(e => e[1] === 'b' && e[2] === k).length, 0), un = evs.reduce((s, x) => s + x.e.filter(e => e[1] === 'a' && e[2] === k).length, 0), t = base + un, aBase = !c[1] || carta(c[1])?.t === 'B'; if (!t) return { n, t: [`En ${de}, ${q} no llegó a atacar.`], raro: '' };
+    const p = (aBase ? base : un) / t; return { n, t: [`En ${de}, ${q} atacó ${cant(t, 'vez', 'veces')}: ${base} a la base y ${un} a una unidad.`], raro: t >= 10 && p <= .12 ? `${q} casi nunca ataca ${aBase ? 'la base' : 'a una unidad'}: lo hizo ${aBase ? base : un} de ${t} veces en ${de}` : '' };
+  }
+  if (tipo === 'iniciativa') { const R = evs.reduce((s, x) => s + x.manos, 0), i = evs.reduce((s, x) => s + new Set(x.e.filter(e => e[1] === 'i').map(e => e[0])).size, 0); return { n, t: [`En ${de}, tomó la iniciativa en ${cuantas_(i, `${R} manos`)}.`], raro: '' }; }
+  return { n, t: [], raro: '' };
+}
+/* lo que dice el plan de tu mazo sobre esa carta del rival */
+const avisoDe = (mio, rival, c) => { const x = doc(`cruce/${mio}/${rival}`), k = c && carta(c) ? uno(c) : '', y = k && lista_(objeto(x) ? x.cuidado : []).find(z => Array.isArray(z) && carta(z[0]) && uno(z[0]) === k); return y ? texto(y[1], 400) : ''; };
+
 /* ---------- las partidas de práctica ---------- */
 /* juego/<id>: una partida entera. repeticion/<batalla>-<n>: una de las que se guardan de cada batalla */
 const juego = (id, k) => { const g = doc(k ? `repeticion/${id}-${k}` : 'juego/' + id); return objeto(g) && objeto(g.datos) && g.datos.a && g.datos.b ? g : null; };
+/* de qué partida habla un mensaje o una lección: las de una serie llevan el nombre de la serie y su número */
+const partirMesa = c => { c = texto(c, 90); const m = c.match(/^(.+)-(\d+)$/); return m && !doc('juego/' + c) && doc('repeticion/' + c) ? [m[1], m[2]] : [c]; };
 const juegos = () => docs('juego').filter(([, g]) => objeto(g) && objeto(g.datos) && g.datos.a && g.datos.b).sort((x, y) => texto(y[1].f).localeCompare(texto(x[1].f)));
 const comoTermino = g => { const n = l => g.datos[l].n; if (g.serie) return `${n('a')} ganó ${g.serie.a} de ${g.serie.n}`; if (!g.gana) return 'Quedó sin terminar.'; return `${g.yo ? g.gana === g.yo ? 'Ganaste' : `Ganó ${n(g.gana)}` : `Ganó ${n(g.gana)}`} en la mano ${g.manos}${lista_(g.bases).length ? `, con su base en ${g.bases[g.gana === 'a' ? 0 : 1]}` : ''}.`.replace('Ganaste en', 'Ganaste en').replace(', con su base', g.yo && g.gana === g.yo ? ', con tu base' : ', con su base'); };
 const relatoCorto = pasos => pasos.map(({ m, q, t, r }) => r?.length ? [m, q, t, r] : [m, q, t]);
@@ -105,7 +187,9 @@ const marcador = id => { const l = lista_(dojo(id).juegos).filter(x => objeto(x)
 
 /* ---------- qué batalla conviene ---------- */
 /* Enseña más la que junta tres cosas: los dos agentes conocen a fondo su mazo, del cruce entre ellos se sabe poco o todavía no le encontramos la vuelta, y ese rival se juega mucho. */
-const A_FONDO = 6;
+const A_FONDO = 5;
+/* cuánto se conoce un mazo sin contar los duelos, sobre 10: si contaran, el Dojo solo elegiría a los que ya pelearon */
+const sinDuelos = id => { const c = conoce(id); return c ? (c.p.propias + c.p.terceros + c.p.charlas) / .3 * c.fresco : 0; };
 function delCruce(a, b, partidasA = partidasDe(a)) {
   const d = doc(`cruce/${a}/${b}`), x = objeto(d) ? d : {}, n = partidasA.filter(([g, s]) => quienEs(g[otroLado(s)]).id === b).length, pub = cruceDe(a, b)?.pub || [0, 0], t = pub[0] + pub[1], plan = lista_(x.ganar).length > 0;
   const hechas = batallas().filter(([k, y]) => y.a === a && y.b === b && ['piensa', 'lista'].includes(enQueVa(k))).length;
@@ -115,9 +199,9 @@ function mejoresBatallas(cuantas = 5) {
   const reciente = (a, b) => batallas().find(([k, y]) => y.a === a && y.b === b && diasDesde(y.f) < 14), l = [], M = Math.max(1, ...RIVALES().map(k => meta().uso[k] || 0));
   const lados = [...misMazos().filter(id => mazo(id).m).map(id => ({ id, de: 'windu', x: 1 })), ...paraVos().filter(x => decision('nuevo-' + x.id).v !== 'no').slice(0, 8).map(x => ({ id: x.id, de: 'quigon', x: entre(.2, x.para / 100, 1) }))];
   for (const { id: a, de, x } of lados) {
-    const ca = conoce(a).nota, pa = partidasDe(a);
+    const ca = sinDuelos(a), pa = partidasDe(a);
     for (const b of RIVALES()) {
-      if (b === a || !mazo(b).m || mazo(a).publico === b) continue; const c = cruceDe(a, b), p = c?.p ?? bueno(a).ev, s = delCruce(a, b, pa), cb = conoce(b).nota, menos = Math.min(ca, cb), ya = reciente(a, b);
+      if (b === a || !mazo(b).m || mazo(a).publico === b) continue; const c = cruceDe(a, b), p = c?.p ?? bueno(a).ev, s = delCruce(a, b, pa), cb = sinDuelos(b), menos = Math.min(ca, cb), ya = reciente(a, b);
       if (ya && enQueVa(ya[0]) !== 'lista') continue;
       const cuesta = entre(0, (.52 - p) / .17, 1), v = x * entre(.05, (menos - 1.5) / (A_FONDO - 1.5), 1) * Math.sqrt((meta().uso[b] || 0) / M) * (.55 * (1 - s.sabe) + .45 * cuesta) * (ya ? .3 : 1);
       l.push({ a, b, de, v, p, ca, cb, s, afondo: menos >= A_FONDO });
@@ -128,7 +212,7 @@ function mejoresBatallas(cuantas = 5) {
 }
 const porQueBatalla = ({ a, b, de, p, ca, cb, s, afondo }) => {
   const poco = [s.n ? `entre ellos vimos ${s.n === 1 ? 'una sola partida' : `${s.n} partidas`}` : 'entre ellos no vimos ninguna partida', s.plan ? '' : 'todavía no hay un plan escrito'].filter(Boolean), N = mazo(a).n, R = mazo(b).n;
-  return `${de === 'quigon' ? `${N} es un mazo que te puede gustar. ` : ''}${afondo ? `A los dos los conocemos bien: ${N} ${num(ca)} de 10 y ${R} ${num(cb)}.` : `Conocemos a ${N} ${num(ca)} de 10 y a ${R} ${num(cb)}.`} ${p < .47 ? `Pero todavía no le encontramos la vuelta: le gana ${cien(p)} de cada 100${s.plan ? '' : ', y no hay un plan escrito'}.` : s.sabe < .5 ? `Pero ${unirY(poco)}.` : `El plan está escrito, y falta verlo probado en una mesa.`} ${R} es ${num(meta().uso[b] || 0)} de cada 100 rivales.`;
+  const na = conoce(a).nota, nb = conoce(b).nota; return `${de === 'quigon' ? `${N} es un mazo que te puede gustar. ` : ''}${afondo ? `A los dos los conocemos bien: ${N} ${num(na)} de 10 y ${R} ${num(nb)}.` : `Conocemos a ${N} ${num(na)} de 10 y a ${R} ${num(nb)}.`} ${p < .47 ? `Pero todavía no le encontramos la vuelta: le gana ${cien(p)} de cada 100${s.plan ? '' : ', y no hay un plan escrito'}.` : s.sabe < .5 ? `Pero ${unirY(poco)}.` : `El plan está escrito, y falta verlo probado en una mesa.`} ${R} es ${num(meta().uso[b] || 0)} de cada 100 rivales.`;
 };
 /* la pregunta que la batalla tiene que contestar */
 const queBusca = ({ a, b, p }) => { const F = ficha(b), n = nombreCorto(mazo(b).l), h = F && F.n >= 4 ? Math.round(F.lider) : 0; return h > 1 && h < 9 ? `Cómo llegar a la mano ${h}, que es cuando despliega a ${n}, ${p < .47 ? 'sin quedar atrás' : 'con la partida de tu lado'}` : p < .47 ? `Cómo se le gana a ${mazo(b).n}` : `Si el plan contra ${mazo(b).n} funciona jugada por jugada`; };
