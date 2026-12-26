@@ -20,7 +20,7 @@ const espias = () => plantel('mando');
 const AGENTES = {
   vos:      { n: 'Vos', eq: 'centro', rol: 'Jugás y decidís', hace: 'Hablás con Yoda y con Grogu, nadie más. Aprobás los cambios y subís tus partidas.', cuando: 'Cuando quieras', habla: ['yoda', 'grogu'] },
   yoda:     { n: 'Yoda', eq: 'centro', rol: 'Líder del sistema', hace: 'Junta lo que descubrió cada equipo, elige lo que más te sirve y te lo propone. También te trae los cambios que el sistema pide para sí mismo.', cuando: 'Cada vez que encuentra algo bueno para vos, cualquier día, y cuando le escribís', habla: ['vos', 'r2d2', 'windu', 'thrawn', 'quigon'], mide: 'Cuántas de sus propuestas aceptaste y cuántas funcionaron', porque: 'Maestro de maestros: enseña con pocas palabras.' },
-  grogu:    { n: 'Grogu', eq: 'centro', rol: 'El que pregunta', hace: 'Junta las dudas de todos los agentes, descarta las repetidas y te hace pocas preguntas cortas.', cuando: 'Cuando hay dudas, tres por día como máximo', habla: ['vos', 'windu', 'thrawn', 'ahsoka', 'han'], mide: 'Dudas resueltas por semana', porque: 'Curioso por naturaleza: todo lo quiere mirar de cerca.' },
+  grogu:    { n: 'Grogu', eq: 'centro', rol: 'El que pregunta', hace: 'Junta las dudas de todos los agentes, descarta las repetidas y te hace pocas preguntas cortas.', cuando: 'Cuando hay dudas. Hasta ocho por día mientras Qui-Gon te conoce poco; después, tres', habla: ['vos', 'windu', 'thrawn', 'ahsoka', 'han'], mide: 'Dudas resueltas por semana', porque: 'Curioso por naturaleza: todo lo quiere mirar de cerca.' },
 
   r2d2:     { n: 'R2-D2', eq: 'hyperspace', jefe: true, rol: 'Líder de Hyperspace', hace: 'En cada vuelta junta lo nuevo que nadie leyó ni vio, incluido lo que le dejás vos, y lo asigna según los pedidos, el modo y el momento de la semana. También lleva lo que nadie pidió: si aparece algo que a un líder le sirve y todavía no conoce, se lo acerca igual.', cuando: 'Al empezar cada vuelta, varias por día', habla: ['yoda', 'windu', 'thrawn', 'quigon', 'k2so', 'bb8', 'c3po', 'l337', 'gnk', 'huyang'], mide: 'Cuánto de lo nuevo se vio, y cuántos hallazgos sin pedir sirvieron', porque: 'Siempre lleva el mensaje justo a quien lo necesita.' },
   k2so:     { n: 'K-2SO', eq: 'hyperspace', rol: 'Estadísticas', hace: 'Compara las tablas del meta de hoy con las de ayer. Avisa cuando un mazo sube, baja o aparece, siempre con la probabilidad al lado.', cuando: 'En cada vuelta', habla: ['r2d2', 'thrawn', 'l337'], mide: 'Cambios del meta avisados a tiempo', porque: 'Nunca se guarda una probabilidad, aunque duela.' },
@@ -37,10 +37,10 @@ const AGENTES = {
 
   thrawn:   { n: 'Thrawn', eq: 'mando', jefe: true, rol: 'Líder del High Command', hace: 'Elige los mazos más jugados del meta y exige que su espía los conozca a fondo y siga sumando. Si aparece un rival nuevo, propone crear otro espía.', cuando: 'En cada vuelta, después de R2-D2', habla: ['yoda', 'r2d2', 'windu', 'k2so', 'ESPIAS'], mide: 'El rival importante que menos conocemos', porque: 'Estudia a su rival hasta entenderlo mejor que él mismo.' },
 
-  quigon:   { n: 'Qui-Gon', eq: 'sense', jefe: true, rol: 'Líder de Sense the Force', hace: 'Te conoce: qué te divierte, qué cartas tenés y qué mazo te puede sorprender.', cuando: 'En cada vuelta, después de R2-D2', habla: ['yoda', 'r2d2', 'windu', 'ahsoka', 'grievous', 'anakin', 'han', 'nala'], mide: 'Mazos que te recomendó y terminaste jugando', porque: 'Escucha lo que otros pasan por alto.' },
-  ahsoka:   { n: 'Ahsoka', eq: 'sense', rol: 'Tus gustos', hace: 'Aprende de tus respuestas y de tus partidas qué personajes, colores y dinámicas te divierten.', cuando: 'Cuando contestás o jugás', habla: ['quigon', 'grogu', 'anakin'], mide: 'Recomendaciones que te gustaron', porque: 'Aprendió a confiar en lo que siente, no en lo que le dicen.' },
+  quigon:   { n: 'Qui-Gon', eq: 'sense', jefe: true, rol: 'Líder de Sense the Force', hace: 'Te conoce: qué te divierte, qué cartas tenés y qué mazo te puede sorprender. Elige por dos cosas juntas: cuánto te gustaría y cuánto gana.', cuando: 'En cada vuelta, después de R2-D2', habla: ['yoda', 'r2d2', 'windu', 'ahsoka', 'grievous', 'anakin', 'han', 'nala'], mide: 'Mazos que te recomendó y terminaste jugando', porque: 'Escucha lo que otros pasan por alto.' },
+  ahsoka:   { n: 'Ahsoka', eq: 'sense', rol: 'Tus gustos', hace: 'Aprende de tus respuestas y de tus partidas qué estilo, qué dinámicas y qué personajes te gustan. Con eso dice cuánto te gustaría cada mazo, de 0 a 100.', cuando: 'En cada vuelta, y cuando contestás o jugás', habla: ['quigon', 'grogu', 'anakin'], mide: 'Qué tan cerca estuvo de lo que después te gustó', porque: 'Aprendió a confiar en lo que siente, no en lo que le dicen.' },
   grievous: { n: 'Grievous', eq: 'sense', rol: 'Tu colección', hace: 'Lleva las S, R y L que cargás en swudb. Da por hecho que tenés todas las C y U, salvo que le avises.', cuando: 'Cuando cambia tu colección', habla: ['quigon', 'anakin', 'han', 'nala'], mide: 'Cartas bien contadas', porque: 'Colecciona trofeos: nunca pierde de vista una pieza.' },
-  anakin:   { n: 'Anakin', eq: 'sense', rol: 'Mazos nuevos', hace: 'Arma y busca mazos que te puedan gustar, para probar en Karabast hoy mismo o para llevar al weekly del sábado.', cuando: 'Cualquier día, cuando encuentra uno para vos', habla: ['quigon', 'ahsoka', 'grievous', 'l337'], mide: 'Mazos nuevos que probaste', porque: 'De chico ya armaba droides y carreras con repuestos.' },
+  anakin:   { n: 'Anakin', eq: 'sense', rol: 'Mazos nuevos', hace: 'Arma y busca mazos que te gusten y que además ganen, para probar en Karabast hoy mismo o para llevar al weekly del sábado.', cuando: 'Cualquier día, cuando encuentra uno para vos', habla: ['quigon', 'ahsoka', 'grievous', 'l337'], mide: 'Mazos nuevos que probaste', porque: 'De chico ya armaba droides y carreras con repuestos.' },
   han:      { n: 'Han Solo', eq: 'sense', rol: 'Compra y venta', hace: 'Revisa el grupo de WhatsApp y avisa si alguien vende lo que buscás. Arma los carteles de «se busca». No compra.', cuando: 'Cuando hay mensajes nuevos', habla: ['quigon', 'grievous', 'grogu'], mide: 'Cartas conseguidas al precio que querías', porque: 'Contrabandista con contactos: sabe quién vende qué.' },
   nala:     { n: 'Nala Se', eq: 'sense', rol: 'Proxies', hace: 'Prepara el archivo para imprimir las cartas que te faltan mientras las conseguís.', cuando: 'Cuando elegís qué proxiar', habla: ['quigon', 'grievous'], mide: 'Mazos listos para practicar', porque: 'Viene de Kamino, el planeta de los clones. Acá clona cartas.' }
 };
@@ -71,11 +71,11 @@ const HISTORIAS = [
   { id: 'vuelta', n: 'Una vuelta', pasos: [
     [['huyang'], ['r2d2'], 'Huyang le pasa a R2-D2 todo lo nuevo que nadie leyó ni vio: videos, partidas, tablas, noticias y lo que le dejaste vos.'],
     [['windu', 'thrawn', 'quigon'], ['r2d2'], 'Cada líder pide lo que le falta: Windu, partidas de tus mazos; Thrawn, material de un rival que conoce poco; Qui-Gon, mazos raros.'],
-    [['r2d2'], ['k2so', 'bb8', 'c3po', 'l337'], 'R2-D2 reparte según los pedidos, el modo y el momento de la semana, y suma lo que nadie pidió. Si algo no cierra, Yoda desempata mirando tu objetivo.'],
+    [['r2d2'], ['k2so', 'bb8', 'c3po', 'l337'], 'R2-D2 reparte según los pedidos, el modo y el momento de la semana, y suma lo que nadie pidió. Deja escrito qué va primero y por qué: es el plan que ves en esta página. Si algo no cierra, Yoda desempata mirando tu objetivo.'],
     [['bb8'], ['TU', 'vader', 'boba'], 'BB-8 mira primero los videos comentados y manda cada partida a los dos especialistas que aparecen en ella.'],
     [['windu', 'thrawn', 'quigon'], ['yoda'], 'Cada líder le resume a Yoda lo que aprendió su equipo.'],
-    [['gnk'], ['r2d2'], 'GNK mira el cupo. Si queda, arranca otra vuelta, sin gasto extra.'],
-    [['yoda', 'grogu'], ['vos'], 'Si algo vale la pena, Yoda te escribe en el momento, sea lunes o sábado. Grogu junta las dudas: tres por día como máximo.'] ] },
+    [['gnk'], ['r2d2'], 'GNK mira el cupo y cierra la vuelta: queda anotado qué se hizo y qué falta. Si sobra cupo, arranca otra, sin gasto extra.'],
+    [['yoda', 'grogu'], ['vos'], 'Si algo vale la pena, Yoda te escribe en el momento, sea lunes o sábado. Grogu junta las dudas y te hace pocas preguntas, cortas.'] ] },
   { id: 'ciclo', n: 'El ciclo de aprendizaje', pasos: [
     [['bb8'], ['TU'], 'BB-8 ve algo raro en una partida tuya: una carta pegó cuatro veces en la misma mano. Se la lleva al agente de ese mazo.'],
     [['TU'], ['jocasta'], 'El agente lee las cartas y arma una explicación. Jocasta Nu revisa que las reglas lo permitan.'],
@@ -106,9 +106,9 @@ const HISTORIAS = [
     [['vos'], ['windu'], 'Con tus resultados se vuelve a calcular. Así se mide a Windu: cuánto subió la chance en la semana.'] ] },
   { id: 'mazo', n: 'Un mazo para vos', pasos: [
     [['l337'], ['quigon'], 'L3-37 encuentra un mazo poco jugado que gana más de lo que se esperaba.'],
-    [['quigon'], ['ahsoka'], 'Ahsoka dice si te va a gustar, según lo que respondiste y lo que jugaste.'],
+    [['quigon'], ['ahsoka'], 'Ahsoka dice cuánto te gustaría, de 0 a 100: mira el estilo, las dinámicas y los personajes que trae.'],
     [['quigon'], ['grievous'], 'Grievous cuenta cuántas de sus cartas ya tenés.'],
-    [['anakin'], ['yoda'], 'Si te va a encantar, Anakin lo propone para Karabast ese mismo día, aunque sea lunes y te falten cartas. Si las tenés todas, sirve también para el weekly.'],
+    [['anakin'], ['yoda'], 'Anakin lo suma al gráfico de Mazos nuevos: cuánto gana y cuánto te gustaría. Si es alto en las dos cosas, lo propone para Karabast ese mismo día, aunque sea lunes y te falten cartas. Si las tenés todas, sirve también para el weekly.'],
     [['yoda'], ['vos'], 'Yoda te lo propone y vos decidís.'],
     [['windu'], ['vacante'], 'Si te gustó y lo aprobás, Windu le crea su propio agente en el Consejo.'] ] },
   { id: 'carta', n: 'Una carta', pasos: [

@@ -6,6 +6,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const objeto = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const lista_ = x => Array.isArray(x) ? x : [];
 const texto = (x, max = 4000) => typeof x === 'string' ? x.slice(0, max) : typeof x === 'number' ? String(x) : '';
+/* corta un texto largo en una palabra entera */
+const recorta = (x, n) => { const t = texto(x, 4000).trim(); return t.length <= n ? t : t.slice(0, n - 1).replace(/[\s,;:.]*\S*$/, '') + '…'; };
 const nro = (x, si = 0) => { const n = typeof x === 'string' ? parseFloat(x.replace(',', '.')) : +x; return Number.isFinite(n) ? n : si; };
 const entre = (a, x, b) => Math.max(a, Math.min(b, x));
 const num = (x, d = 1) => (+x).toFixed(d).replace('.', ',');

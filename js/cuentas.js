@@ -48,7 +48,8 @@ const jugue = (g, id) => { if (g.yo !== 'a' && g.yo !== 'b') return false; if (g
 const ladoDe = (g, id) => { const m = mazo(id); if (!m) return ''; if (jugue(g, id)) return g.yo; const k = `${m.l}|${m.c}`; return claveMazo(g.a.l, g.a.b) === k ? 'a' : claveMazo(g.b.l, g.b.b) === k ? 'b' : ''; };
 const partidasDe = id => partidas().map(g => [g, ladoDe(g, id)]).filter(([, s]) => s);
 const quienEs = z => { const k = claveMazo(z.l, z.b), id = PUBLICO(k); return { id, k, l: uno(z.l), c: k.split('|')[1], n: id ? DEL_META()[id].n : nombreCorto(z.l) + (k.endsWith('|gris') ? '' : ' ' + k.split('|')[1]) }; };
-const nombreCorto = l => { const c = carta(uno(l)); return c ? ({ 'Luke Skywalker': 'Luke', 'Darth Vader': 'Vader', 'Mace Windu': 'Mace', 'Lando Calrissian': 'Lando', 'Doctor Hemlock': 'Hemlock', 'Boba Fett': 'Boba', 'Mother Talzin': 'Talzin', 'Darth Maul': 'Maul', 'Grand Admiral Thrawn': 'Thrawn', 'Obi-Wan Kenobi': 'Obi-Wan', 'Wedge Antilles': 'Wedge', 'The Mandalorian': 'Mandalorian', 'Vel Sartha': 'Vel', 'Dedra Meero': 'Dedra' }[c.n] || c.n) : texto(l, 20); };
+const CORTOS = { 'Luke Skywalker': 'Luke', 'Darth Vader': 'Vader', 'Mace Windu': 'Mace', 'Lando Calrissian': 'Lando', 'Doctor Hemlock': 'Hemlock', 'Boba Fett': 'Boba', 'Mother Talzin': 'Talzin', 'Darth Maul': 'Maul', 'Grand Admiral Thrawn': 'Thrawn', 'Obi-Wan Kenobi': 'Obi-Wan', 'Wedge Antilles': 'Wedge', 'The Mandalorian': 'Mandalorian', 'Vel Sartha': 'Vel', 'Dedra Meero': 'Dedra' };
+const nombreCorto = l => { const c = carta(uno(l)); return c ? CORTOS[c.n] || c.n : texto(l, 20); };
 /* contra qué columna del meta cuenta un rival */
 const columna = id => meta().col.includes(id) ? id : 'resto';
 

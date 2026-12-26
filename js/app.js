@@ -1,6 +1,6 @@
 /* Navegación, acciones y arranque. */
 const SECCIONES = [['hoy', 'Hoy', 'hoy'], ['chat', 'Chat', 'chat'], ['mazos', 'Mis mazos', 'mazos'], ['rivales', 'Rivales', 'rivales'], ['hyperspace', 'Hyperspace', 'ojo'], ['nuevos', 'Mazos nuevos', 'tabla'], ['cartas', 'Cartas', 'cartas'], ['agentes', 'Agentes', 'llave'], ['memoria', 'Memoria', 'nota']];
-const MADRE = { mazo: 'mazos', cruce: 'mazos', partida: 'mazos', combo: 'mazos', rival: 'rivales', informe: 'memoria' }, ABAJO = ['hoy', 'chat', 'mazos', 'rivales'];
+const MADRE = { gustos: 'nuevos', mazo: 'mazos', cruce: 'mazos', partida: 'mazos', combo: 'mazos', rival: 'rivales', informe: 'memoria' }, ABAJO = ['hoy', 'chat', 'mazos', 'rivales'];
 const app = $('#app'), dlg = document.createElement('dialog'); document.body.append(dlg);
 
 /* ---------- ventanas ---------- */
@@ -20,8 +20,8 @@ $('#abajo').innerHTML = ABAJO.map(k => { const s = SECCIONES.find(x => x[0] === 
 const ruta = () => { const p = location.hash.slice(1).split('/').map(x => { try { return decodeURIComponent(x); } catch { return x; } }); return VISTAS[p[0]] ? [p[0], p.slice(1)] : ['hoy', []]; };
 function ir(igual) {
   const [v, a] = ruta(), otra = vista !== location.hash; if (!igual) { alturas[turno] = scrollY; const s = history.state?.i; turno = s || Date.now(); if (!s) history.replaceState({ i: turno }, ''); }
-  if (dlg.open && !igual) { debajo.length = 0; dlg.close(); } if (otra) Object.assign(U, { copiado: '', archivo: '', resp: '', releido: '', dejado: '', cx: '', grok: '', real: false, todasPart: false, todosRaros: false, qr: false, sacar: '', pedido: '' }); mapa?.fin(); mapa = null; vista = location.hash; document.body.dataset.vista = v;
-  app.innerHTML = unir(VISTAS[v](a)); const m = MADRE[v] || v; document.title = `${{ mazo: mazo(a[0])?.n, rival: mazo(a[0])?.n, combo: combo(a[0])?.n, informe: a[0], conexion: 'Conexión' }[v] || SECCIONES.find(x => x[0] === m)?.[1] || 'Holocrón'} · Holocrón`;
+  if (dlg.open && !igual) { debajo.length = 0; dlg.close(); } if (otra) Object.assign(U, { copiado: '', archivo: '', resp: '', releido: '', dejado: '', cx: '', grok: '', real: false, todasPart: false, todosRaros: false, qr: false, sacar: '', pedido: '', buscaG: '' }); mapa?.fin(); mapa = null; vista = location.hash; document.body.dataset.vista = v;
+  app.innerHTML = unir(VISTAS[v](a)); const m = MADRE[v] || v; document.title = `${{ mazo: mazo(a[0])?.n, rival: mazo(a[0])?.n, combo: combo(a[0])?.n, informe: a[0], conexion: 'Conexión', gustos: 'Tus gustos' }[v] || SECCIONES.find(x => x[0] === m)?.[1] || 'Holocrón'} · Holocrón`;
   $$('#nav a, #abajo a').forEach(x => x.dataset.v === m ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')); $('#abajo button').classList.toggle('on', !ABAJO.includes(m)); LUEGO[v]?.(a);
   if (!igual) { scrollTo(0, alturas[turno] || 0); $('#nav a[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
 }
@@ -80,6 +80,8 @@ const ACCIONES = {
   /* memoria y hyperspace */
   todosApuntes: () => { U.todos = !U.todos; pintar('apuntesL'); }, respaldo: async () => { U.resp = await entregar(`holocron-${hoy()}.json`, new Blob([JSON.stringify({ holocron: 1, guardado: ahora(), docs: memoria.todo() })], { type: 'application/json' })); pintar('respaldo'); }, hyTab: d => { U.hyTab = d.v; U.hyDia = ''; pintar('hyLista', 'hySemana'); }, hyDia: d => { U.hyDia = d.v; U.hyTab = 'semana'; pintar('hyLista', 'hySemana'); }, sacarPedido: d => poner('pedido/' + d.id, null),
   /* agentes */
+  vuelta: d => { U.vuelta = d.id; pintar('diaVueltas', 'vuelta'); }, todoPlan: () => { U.todoPlan = !U.todoPlan; pintar('proxima'); }, verModos: () => $('[data-b="modos"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+  diaV: d => { U.diaV = sumarDias(U.diaV || hoy(), +d.v); const x = vueltas().find(x => elDia(isoDe(x.ini)) === U.diaV); if (x) U.vuelta = x.id; pintar('diaVueltas', 'vuelta'); },
   historia: d => { U.pausa = false; mapa?.ir(+d.v, 0); }, pausa: () => { U.pausa = !U.pausa; const n = HISTORIAS[U.historia].pasos.length; mapa?.ir(U.historia, U.pausa ? U.paso : U.paso + 1 < n ? U.paso + 1 : 0); }, pasoH: d => { U.pausa = true; const n = HISTORIAS[U.historia].pasos.length, p = U.paso + +d.v; if (p >= n) mapa?.ir((U.historia + 1) % HISTORIAS.length, 0); else mapa?.ir(U.historia, Math.max(0, p)); },
   /* chat */
   decir: d => { if (dlg.open) dlg.close(); if (document.body.dataset.vista !== 'chat') location.hash = 'chat'; decir(d.t, d.re); }, masChat: () => { U.masChat = true; pintar('hilo'); },
@@ -126,9 +128,9 @@ async function dejar(u, nota) {
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACC[b.dataset.a]?.(b.dataset, b, e); });
 document.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.dataset.f]?.(e.target); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.matches?.('[data-f="chat"] textarea') && matchMedia('(hover:hover)').matches) { e.preventDefault(); e.target.form.requestSubmit(); } });
-document.addEventListener('input', e => { const i = e.target, k = i.dataset?.i; if (k === 'busca') { U.busca = i.value; pintar('hallado'); } if (k === 'buscaM') { U.buscaM = i.value; pintar('apuntesL'); } if (k === 'buscaI') { U.buscaI = i.value; pintar('bibliotecaL'); } if (i.matches?.('[data-f="chat"] textarea')) { i.style.height = 'auto'; i.style.height = Math.min(180, i.scrollHeight) + 'px'; } });
+document.addEventListener('input', e => { const i = e.target, k = i.dataset?.i; if (k === 'busca') { U.busca = i.value; pintar('hallado'); } if (k === 'buscaM') { U.buscaM = i.value; pintar('apuntesL'); } if (k === 'buscaI') { U.buscaI = i.value; pintar('bibliotecaL'); } if (k === 'buscaG') { U.buscaG = i.value; pintar('gPersonajeL'); } if (i.matches?.('[data-f="chat"] textarea')) { i.style.height = 'auto'; i.style.height = Math.min(180, i.scrollHeight) + 'px'; } });
 document.addEventListener('change', async e => {
-  const i = e.target, k = i.dataset?.i; if (k === 'multi') marcar(i.dataset.id, { proxy: i.checked ? Math.max(1, faltan(i.dataset.id)) : 0 }); if (k === 'ajenas') { U.ajenas = i.checked; pintar('mazoPartidas'); } if (k === 'apuntes') { U.apuntes = i.value; pintar('apuntesL'); } if (k === 'principal') cambiar('ajuste/general', { principal: i.value });
+  const i = e.target, k = i.dataset?.i; if (k === 'multi') marcar(i.dataset.id, { proxy: i.checked ? Math.max(1, faltan(i.dataset.id)) : 0 }); if (k === 'ajenas') { U.ajenas = i.checked; pintar('mazoPartidas'); } if (k === 'conMios') { U.sinMios = !i.checked; pintar('grafico'); } if (k === 'apuntes') { U.apuntes = i.value; pintar('apuntesL'); } if (k === 'principal') cambiar('ajuste/general', { principal: i.value });
   if (k === 'paquete' && i.files[0]) { const a = i.files[0]; i.value = ''; U.resp = U.cx = 'Cargando.'; pintar('respaldo', 'cxEstado'); U.resp = U.cx = await cargarPaquete(a); pintar('respaldo', 'cxEstado'); globo(U.resp); }
   if (k === 'csv' && i.files[0]) {
     const a = i.files[0]; i.value = ''; if (a.size > 6e6) { U.archivo = 'Ese archivo es demasiado grande para ser una colección.'; return pintar('herr'); } const c = leerColeccion(await a.text()), v = coleccion(); if (!c) { U.archivo = 'No reconocí ese archivo. Tiene que ser el CSV que exporta swudb, con las columnas Set y CardNumber.'; return pintar('herr'); }

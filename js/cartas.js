@@ -6,10 +6,10 @@ memoria.alTocar(t => { if (t === 'cartas') INDICE = null; });
 function indice() {
   if (INDICE) return INDICE;
   INDICE = new Map(); PORNUM = new Map(); const grupos = [];
-  /* las ediciones que salieron después las suma tu bot: «cartas/SET» trae los mismos renglones */
+  /* las ediciones que salieron después las suma tu bot: «cartas/SET» trae los mismos renglones, con los rasgos al final */
   for (const l of [CARTAS_BASE, ...docs('cartas').map(([, x]) => texto(x?.l, 200000))].join('\n').split('\n')) {
-    const [n, sub, r, t, c, a, nums] = l.split('|'); if (!/^[A-Z0-9]{2,5}:\d/.test(nums || '') || !TIPO[t]) continue; const g = nums.split(';').map(x => { const [s, ns] = x.split(':'); return [s, ns.split(',').map(Number)]; }), [set, [num]] = g[0], id = `${set}:${num}`;
-    if (INDICE.has(id)) continue; INDICE.set(id, { id, set, num, n, sub, r, t, c, a, k: llano(n + ' ' + sub) }); grupos.push([id, g]);
+    const [n, sub, r, t, c, a, nums, ras, gru] = l.split('|'); if (!/^[A-Z0-9]{2,5}:\d/.test(nums || '') || !TIPO[t]) continue; const g = nums.split(';').map(x => { const [s, ns] = x.split(':'); return [s, ns.split(',').map(Number)]; }), [set, [num]] = g[0], id = `${set}:${num}`;
+    if (INDICE.has(id)) continue; INDICE.set(id, { id, set, num, n, sub, r, t, c, a, k: llano(n + ' ' + sub), ...(ras || gru ? { ras: [ras || '', gru || ''] } : {}) }); grupos.push([id, g]);
   }
   for (const id of INDICE.keys()) PORNUM.set(id, id);
   for (const [id, g] of grupos) for (const [s, ns] of g) for (const x of ns) if (!PORNUM.has(`${s}:${x}`)) PORNUM.set(`${s}:${x}`, id);
