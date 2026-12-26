@@ -164,7 +164,7 @@ Es una mesa propia, con las reglas completas, donde se enfrentan dos mazos. Ahí
 
 **Las partidas del jugador en el Dojo** llegan solas a «novedades». El especialista del mazo rival las lee jugada por jugada, con `holocron dojo leer <partida>`. Si ganó el jugador, ¿qué hizo que la IA no esperaba? Eso va a la hoja, y la próxima vez lo espera. Si perdió, ¿qué podía hacer con lo que tenía en la mano? Eso va a la `conclusion`.
 
-El Dojo es práctica, y la IA se equivoca. Sirve para entrenar y para encontrar ideas, no para decir qué tan bueno es un mazo: no va en `est` ni en `resultado`. Lo que se aprende ahí es `estimacion` hasta verlo en una partida real.
+El Dojo es práctica, y la IA se equivoca. Sirve para entrenar y para encontrar ideas, no para decir qué tan bueno es un mazo: no va en `est` ni en `resultado`. Se midió el 26/12/2026: en 28 cruces comunes, la IA contra la IA acertó al favorito de los torneos en 13. Así que «ganó 14 de 20» no prueba que un mazo le gane a otro. Lo que vale de una batalla son las jugadas: qué carta la dio vuelta, qué combo salió y en qué mano se decidió. Lo que se aprende ahí es `estimacion` hasta verlo en una partida real.
 
 ## 10. Cómo se le habla al jugador
 
