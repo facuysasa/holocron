@@ -141,7 +141,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('error', e => { if (e.target.dataset?.real !== undefined) e.target.remove(); }, true);
 
 /* el mismo número que CAJA en sw.js */
-const VERSION = 16, RECARGUE = 'holocron-recargue', Edicion = { nueva: 0, mire: 0, volvi: 0, toco: false };
+const VERSION = 17, RECARGUE = 'holocron-recargue', Edicion = { nueva: 0, mire: 0, volvi: 0, toco: false };
 $('.pie').insertAdjacentHTML('afterbegin', `<b>Versión ${VERSION}.</b> `);
 
 /* ---------- arranque ---------- */
