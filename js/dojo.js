@@ -17,6 +17,12 @@ function preparado(id) {
   const h = hojaDe(id), p = practicaDe(id), c = combosDojo(id), n = x => objeto(x) ? Object.keys(x).length : lista_(x).length; if (!h) return { hay: false, combos: c.length, n: p.n, g: p.g, f: p.f || '' };
   return { hay: true, base: !objeto(doc('hoja/' + id)) || !!h.primera, inicial: n(h.inicial), manos: n(h.curva), guarda: n(h.guardar) + n(h.desde), clave: n(h.clave), contra: n(h.contra), combos: c.length, n: p.n, g: p.g, f: [texto(h.f, 30), p.f || ''].sort().at(-1), hf: texto(h.f, 30), cambio: texto(h.cambio, 400), plan: texto(h.plan, 600), de: texto(h.de, 40), fuente: texto(h.fuente, 300) };
 }
+/* qué cambió en la lista después de la última hoja de su agente, sumando todos los cambios. La IA ya juega con la lista nueva, pero la hoja todavía no dice cómo */
+function listaNueva(id) {
+  const h = doc('hoja/' + id), t = x => Date.parse(x) || 0, d = new Map(); if (!objeto(h) || !t(h.f)) return null;
+  for (const x of lista_(doc('mazo/' + id)?.hist)) if (objeto(x) && t(x.f) > t(h.f)) for (const [s, l] of [[1, x.entra], [-1, x.sale]]) for (const [n, c] of leerLista(texto(l, 900))) d.set(c, (d.get(c) || 0) + s * n);
+  const de = s => [...d].filter(([, n]) => n * s > 0).map(([c, n]) => `${Math.abs(n)} ${nombreCarta(c)}`), entra = de(1), sale = de(-1); return entra.length || sale.length ? [entra.length && 'entra ' + unirY(entra), sale.length && 'sale ' + unirY(sale)].filter(Boolean).join('; ') : null;
+}
 /* suma lo que dejaron las partidas: a cada mazo, si ganó, contra quién y cuánto se movió el valor de sus cartas. Lo viejo se va olvidando de a poco, así una racha rara no queda para siempre.
    Con todo lo que haya jugado, a una carta no la mueve más que un punto de la hoja: la hoja la escribe el agente, y manda */
 const OLVIDA = .98, TOPE_CARTA = .15;

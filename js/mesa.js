@@ -19,12 +19,12 @@ const Mesa = { e: null, pasos: [], juega: {}, nivel: 'normal', vel: 1 }, GUARDAD
 const hiloMesa = new Hilo(x => { if (x.que === 'carga') { Mesa.carga = x.p; pintar('mzCarga'); } else if (x.que === 'paso' && x.yo === Mesa.e?.yo) llega(x); });
 const guardada = () => { try { const x = JSON.parse(localStorage.getItem(GUARDADA) || 'null'); return objeto(x) && x.datos?.a && x.dec?.length ? x : null; } catch { return null; } };
 const guardaMesa = () => { try { const { datos, juega, nivel, e, deshizo } = Mesa; e?.fin || !e ? localStorage.removeItem(GUARDADA) : localStorage.setItem(GUARDADA, JSON.stringify({ datos, juega, nivel, deshizo, dec: e.guardado, f: ahora() })); } catch { /* sin lugar: la partida sigue, pero no se guarda a medias */ } };
-const nivelDe = k => NIVELES.find(n => n[0] === k) || NIVELES[1], NIVELES = [['rapida', 'Rápida', 'mira cada jugada por separado y contesta enseguida'], ['normal', 'Normal', 'imagina cada jugada hasta el final de la mano, con lo que vos podrías contestarle'], ['fuerte', 'Fuerte', 'hace lo mismo con más jugadas, y se toma más tiempo']];
+const nivelDe = k => NIVELES.find(n => n[0] === k) || NIVELES[1], NIVELES = [['rapida', 'Rápida', 'mira cada jugada por separado y contesta enseguida'], ['normal', 'Normal', 'imagina cada jugada hasta el final de la mano, con lo que vos podrías contestarle']];
 const vosSos = () => ['a', 'b'].find(l => Mesa.juega[l] === 'vos') || '', nom = l => Mesa.datos?.[l].n || '', nomL = l => l === vosSos() ? 'Vos' : nom(l);
 
 /* arranca una partida nueva, o sigue una que quedó a medias */
 async function abrirMesa({ datos, juega, nivel = 'normal', dec = [], deshizo = 0 }) {
-  Object.assign(Mesa, { datos, juega, nivel, deshizo, e: null, pasos: [], mal: '', carga: 0, ayuda: null, final: null, marcha: true, piensa: true, reparto: null }); if (ruta()[0] !== 'mesa') location.hash = 'mesa'; else ir(true);
+  nivel = nivelDe(nivel)[0]; Object.assign(Mesa, { datos, juega, nivel, deshizo, e: null, pasos: [], mal: '', carga: 0, ayuda: null, final: null, marcha: true, piensa: true, reparto: null }); if (ruta()[0] !== 'mesa') location.hash = 'mesa'; else ir(true);
   try {
     await hiloMesa.listo(); for (const l of ['a', 'b']) { const r = await hiloMesa.pide('revisar', { mazo: datos[l] }); if (r.falta.length) throw Error(`El motor todavía no conoce ${cant(r.falta.length, 'carta', 'cartas')} de ${datos[l].n}: ${unirY(r.falta.slice(0, 4).map(nombreCarta))}. Son de una edición más nueva que él.`); }
     const e = await hiloMesa.pide('abrir', { datos, juega, nivel, dec, hojas: { a: saberDojo(datos.a.id), b: saberDojo(datos.b.id) } }); Mesa.piensa = false; llega(e); await sigue();
