@@ -1,6 +1,6 @@
 /* El que juega en el Dojo, en un hilo aparte para que la pantalla no se trabe. Tiene la partida de verdad, y para cada lado que maneja la IA, una cabeza con su propia copia de la mesa.
    Le llegan pedidos { id, que, … } y contesta { id, … }. Mientras juega, va mandando { que: 'paso', … } con cada jugada. */
-import { abrirMotor, Partida, Cronista, LADOS, otro, repetir, enNumeros, enFrase } from './arbitro.mjs';
+import { abrirMotor, Partida, Cronista, LADOS, otro, repetir, enNumeros, enFrase, boton, FIN } from './arbitro.mjs';
 import { creible, Cabeza, mover, saberDe, repasar, conCodigo, conBase, deSerie } from './ia.mjs';
 
 let motor = null, P = {}, J = null, turno = 0;
@@ -17,7 +17,7 @@ const PEDIDOS = {
   /* qué cartas de un mazo todavía no están en el motor, y cuáles no hacen lo que dicen */
   revisar({ mazo }) { const f = motor.falta(mazo); return { falta: f, sin: f.length ? [] : [...String(mazo.m).split(',')].map(x => x.trim().split(' ').at(-1)).filter(c => motor.sinHacer.has(motor.idDe(c))) }; },
   async abrir({ datos, dec = [], juega, hojas, nivel = 'normal', filas = [], repaso = [] }) {
-    const yo = ++turno, S = conBase(P, hojas, datos), cron = new Cronista(datos), acciones = [], p = await Partida.abrir(motor, datos, dec, (p, x) => { if (x && juega[x[0]] === 'vos' && p.pregunta(x[0])?.tipo === 'accion') acciones.push(p.dec.length); cron.antes(p, x); }), cab = {};
+    const yo = ++turno, S = conBase(P, hojas, datos), cron = new Cronista(datos), acciones = [], p = await Partida.abrir(motor, datos, dec, (p, x) => { if (x && juega[x[0]] === 'vos' && p.pregunta(x[0])?.tipo === 'accion') acciones.push(p.dec.length); cron.antes(p, x); }), cab = {}; p.personas = LADOS.filter(l => juega[l] === 'vos');
     for (const l of LADOS) cab[l] = await Cabeza.abrir(motor, datos, P, p.dec, l === 'a' ? 101 : 202, saberDe(motor, l, datos, S)); if (yo !== turno) return { viejo: true };
     J = { yo, datos, p, cron, cab, juega, nivel: NIVEL[nivel] ? nivel : 'normal', hojas, S, filas, repaso, acciones, pausa: false }; cron.alDia(p); return estado();
   },
@@ -62,7 +62,7 @@ const PEDIDOS = {
 /* las dos cabezas siguen a la mesa de verdad */
 async function juntas() { const { p, cab } = J; for (const l of LADOS) cab[l] = await cab[l].alDia(p); }
 async function uno(l, k) {
-  const { p, cron } = J, x = [l, k, '']; if (J.juega[l] === 'vos' && p.pregunta(l)?.tipo === 'accion') J.acciones.push(p.dec.length); cron.antes(p, x); p.aplicar(l, k); p.dec.push(x); const q = p.pregunta(l); if (!q?.varias || !q.ya?.length) p.solas(cron.antes); cron.alDia(p); await juntas();
+  const { p, cron } = J, x = [l, k, '', ...(p.pregunta(l)?.ops.length === 1 ? [1] : [])]; if (J.juega[l] === 'vos' && p.pregunta(l)?.tipo === 'accion') J.acciones.push(p.dec.length); cron.antes(p, x); p.aplicar(l, k); p.dec.push(x); const q = p.pregunta(l); if (!q?.varias || !q.ya?.length) p.solas(cron.antes); cron.alDia(p); await juntas();
 }
 /* con unas pocas combinaciones de cartas el motor se traba. La mesa se arma como estaba antes de esa jugada, y la IA hace otra cosa */
 async function otraCosa(l, n) {
@@ -91,6 +91,8 @@ const contada = (l, x, tapa) => enFrase(x.msg || [], J.datos, l, tapa) || x.t ||
 const tapadas = (l, q) => { const yo = J.p.jugador(l), el = J.p.jugador(otro(l)), s = new Set([...yo.drawDeck, ...el.hand, ...el.drawDeck].map(c => c.uuid)); for (const o of q.ops) for (const u of [...(o.uu || []), o.k.at(-1)]) s.delete(u); return s; };
 /* las elecciones de una jugada, en palabras */
 function decir(l, dec, q, tapa) { const n = u => { const c = !tapa?.has(u) && J.p.g.findAnyCardInAnyList(u); return c ? c.isBase?.() ? c.controller?.id === l ? 'tu base' : 'la base' : c.title : ''; }; return dec.filter(x => x[0] === l && !x[3]).map(([, k]) => k[0] === 'c' || k[0] === 'm' ? n(k.at(-1)) : k[0] === 'r' ? k[1].map(([u, x]) => `${x} a ${n(u)}`).join(' y ') || NADA : k[0] === 't' || k[0] === 'n' ? String(k[1]) : q?.ops.find(o => String(o.k) === String(k) && !o.fin)?.t || '').filter(Boolean).join(', '); }
+/* lo que se eligió adentro de una jugada, de a uno. Los botones van como se leen en la pantalla. El «Listo» que cierra una lista de cartas no cuenta */
+const partes = (l, dec, tapa) => { const d = dec.slice(1).filter(x => x[0] === l && !x[3]).map(x => x[1]); return d.map((k, i) => { if (k[0] !== 'b' && k[0] !== 'p') { const t = decir(l, [[l, k]], null, tapa); return t && [k[0] === 'r' && t !== NADA ? 'repartiendo' : 'eligiendo', t]; } if (/^Cancel|anyway$/.test(k[2]) || k[2] === 'Done' && 'cmx'.includes(d[i - 1]?.[0] || '-')) return null; return k[2] === 'Trigger' ? ['', 'usando su efecto'] : FIN.test(k[2]) ? ['', k[2] === 'Pass' ? 'sin usar su efecto' : 'sin elegir nada'] : ['eligiendo', `«${boton(k[2])}»`]; }).filter(Boolean); };
 /* para el repaso del final. Acá se guarda qué haría la IA en ese momento. Lo que hizo la persona se sabe entero recién cuando contestó todo lo que la carta le preguntó */
 function anotar(l, q) {
   if (q.tipo !== 'accion') return; J.anota = null; let i = J.idea; if (!i || i.n !== J.p.dec.length || i.l !== l) { aconseja(l, 500); i = J.idea; } if (i?.n !== J.p.dec.length) return; const r = i.r, sabe = new Set(J.p.jugador(l).hand.map(x => x.uuid)); if (r.v > 0 && r.v < 1) J.filas.push([l, J.cab[l].lec.mesa(J.p, l, sabe), r.v, J.p.dec.length]); J.anota = { l, n: J.p.dec.length, m: J.p.mano, r, sabe, tapa: tapadas(l, q), dicho: J.p.g.gameChat.messages.length };
@@ -100,12 +102,12 @@ function comparar() {
   const a = J?.anota, p = J?.p; if (!a || LADOS.some(l => ![undefined, 'accion', 'recurso'].includes(p.pregunta(l)?.tipo))) return; J.anota = null; const { l, n, m, r, sabe, tapa, dicho } = a, y = r.r?.[0]; if (!y) return;
   const real = p.dec.slice(n), x = r.r.find(x => x.hechas.length === real.length && x.hechas.every(([z, k], i) => z === real[i][0] && String(k) === String(real[i][1]))); if (x === y) return;
   /* si lo único distinto son las cartas que salieron del mazo, no hay nada para marcar: eso fue suerte */
-  const mejor0 = contada(l, y, tapa); if (enFrase(p.g.gameChat.messages.slice(dicho), J.datos, l, tapa) === mejor0 && decir(l, real.slice(1), null, tapa) === decir(l, y.hechas.slice(1), null, tapa)) return;
+  const mejor0 = contada(l, y, tapa); if (enFrase(p.g.gameChat.messages.slice(dicho), J.datos, l, tapa) === mejor0 && String(partes(l, real, tapa)) === String(partes(l, y.hechas, tapa))) return;
   const de = creible(r.v, m), baja = de - creible(x ? x.v : J.cab[l].comoQuedo(l, sabe, m), m); if (!(baja > 0.015)) return; let hizo = J.cron.pasos.find(x => x.k === n && x.q === l)?.t || (x ? contada(l, x, tapa) : ''), mejor = mejor0;
   /* misma jugada con otras elecciones: se nombra lo que eligió distinto, desde la primera diferencia */
   if (hizo === mejor) {
-    const partes = (dec, ...z) => dec.slice(1).map(x => [x[1][0], decir(l, [x], null, ...z)]).filter(x => x[1]).map(([k, t]) => [k === 'r' && t !== NADA ? 'repartiendo' : 'eligiendo', t]), a = partes(real), b = partes(y.hechas, tapa); while (a.length && b.length && String(a[0]) === String(b[0])) { a.shift(); b.shift(); }
-    const con = (t, e) => e.length ? `${t}, ${e.map(([v, x], i) => i && e[i - 1][0] === v ? x : `${v} ${x}`).join(', ')}` : t; hizo = con(hizo, a); mejor = con(mejor, b);
+    const a = partes(l, real), b = partes(l, y.hechas, tapa); while (a.length && b.length && String(a[0]) === String(b[0])) { a.shift(); b.shift(); }
+    const con = (t, e) => [t, ...e.map(([v, x], i) => v && e[i - 1]?.[0] !== v ? `${v} ${x}` : x)].join(', '); hizo = con(hizo, a); mejor = con(mejor, b);
   }
   if (hizo && hizo !== mejor) J.repaso.push({ n, m, hizo, mejor, baja: Math.round(baja * 100), de: Math.round(de * 100) });
 }
