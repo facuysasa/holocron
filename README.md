@@ -9,7 +9,7 @@ Página: https://facuysasa.github.io/holocron/
 - **Mis mazos**: de cada uno, cuánto se lo conoce y qué tan bueno es, con las partidas en que se basa cada número.
 - **Tu mazo contra cada rival**: cómo ganarle, de qué cartas cuidarse, el side y una partida ganada y una perdida, mano por mano.
 - **Consejos que se miden solos**: cada uno sale con un pronóstico, y la app revisa en tus partidas si lo aplicaste y si funcionó.
-- **Dojo**: una mesa con las reglas completas para jugar contra una IA que maneja el mazo rival como lo escribió su agente, o para enfrentar a dos agentes y leer qué aprendieron.
+- **Dojo**: una mesa con las reglas completas para jugar contra una IA que maneja el mazo rival como lo escribió su agente, o para enfrentar a dos agentes y leer qué aprendieron. Una vez por semana mide si la IA juega mejor que el primer día.
 - **Combos**: busca en cada partida las cartas que juntas hacen algo que solas no pueden.
 - **Chat, reporte del día, mazos nuevos, cartas que te faltan** y hoja de proxies en tamaño real.
 
