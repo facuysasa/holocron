@@ -5,6 +5,8 @@ import { creible, Cabeza, mover, saberDe, repasar, conCodigo, conBase, deSerie }
 
 let motor = null, P = {}, J = null, turno = 0;
 const espera = ms => new Promise(r => setTimeout(r, ms));
+/* lo que tarda una persona en mirar una jugada y leer qué pasó, en milisegundos: es el ritmo de x1 */
+const lectura = p => p.tipo === 'pasa' ? 2500 : p.tipo === 'recurso' || p.tipo === 'inicio' ? 4800 : Math.min(12000, Math.max(4000, 2200 + 55 * [p.t, ...(p.r || [])].join('. ').length)), conRitmo = p => ({ ...p, ms: lectura(p) });
 /* cuánto piensa cada nivel: qué tan hondo mira, a cuántas jugadas y cuánto tiempo tiene. Se probaron tres formas de pensar más, y entre todas ganaron 99 de 196 partidas contra el normal: por eso no hay uno más alto */
 const NIVEL = { rapida: { hondo: 0, tope: 10, ms: 1200 }, normal: { hondo: 2, tope: 14, ancho: 5, ms: 4000 } };
 
@@ -19,21 +21,24 @@ const PEDIDOS = {
   async abrir({ datos, dec = [], juega, hojas, nivel = 'normal', filas = [], repaso = [] }) {
     const yo = ++turno, S = conBase(P, hojas, datos), cron = new Cronista(datos), acciones = [], p = await Partida.abrir(motor, datos, dec, (p, x) => { if (x && juega[x[0]] === 'vos' && p.pregunta(x[0])?.tipo === 'accion') acciones.push(p.dec.length); cron.antes(p, x); }), cab = {}; p.personas = LADOS.filter(l => juega[l] === 'vos');
     for (const l of LADOS) cab[l] = await Cabeza.abrir(motor, datos, P, p.dec, l === 'a' ? 101 : 202, saberDe(motor, l, datos, S)); if (yo !== turno) return { viejo: true };
-    J = { yo, datos, p, cron, cab, juega, nivel: NIVEL[nivel] ? nivel : 'normal', hojas, S, filas, repaso, acciones, pausa: false }; cron.alDia(p); return estado();
+    J = { yo, datos, p, cron, cab, juega, nivel: NIVEL[nivel] ? nivel : 'normal', hojas, S, filas, repaso, acciones, pausa: false }; cron.alDia(p); mostrada(cron.pasos); return estado();
   },
   /* lo que eligió la persona: una respuesta del motor */
-  async elegir({ l, k }) { const q = J.p.pregunta(l); if (!q) return estado(); anotar(l, q); await uno(l, k); comparar(); return estado(); },
-  /* juega la IA hasta que le toque a una persona, se termine o la frenen */
-  async seguir({ espera: ms = 0, uno: solo = false }) {
-    const yo = J.yo; J.pausa = false; let n = 0;
+  async elegir({ l, k }) { const q = J.p.pregunta(l); if (!q) return estado(); anotar(l, q); await uno(l, k); comparar(); J.leer = 1800; J.desde = performance.now(); return estado(); },
+  /* juega la IA hasta que le toque a una persona, se termine o la frenen. ritmo: cuántas veces más rápido que una persona; con 0 no espera.
+     Mientras se lee una jugada ya piensa la que sigue. Si la frenan, la deja pensada para cuando vuelva */
+  async seguir({ ritmo = 0, uno: solo = false }) {
+    const yo = J.yo; Object.assign(J, { pausa: false, ritmo }); let n = 0;
     while (J && J.yo === yo && !J.pausa && !J.p.termino) {
-      comparar();       const l = LADOS.find(x => J.juega[x] === 'ia' && J.p.pregunta(x)); if (!l) break; const t = performance.now(), antes = J.cron.pasos.length, esAccion = J.p.pregunta(l).tipo === 'accion', n0 = J.p.dec.length; let r;
-      try { r = mover(J.p, J.cab[l], l, NIVEL[J.nivel], J.cron.antes); await juntas(); } catch { r = await otraCosa(l, n0); if (turno !== yo) return { viejo: true }; } fila(l, r);
-      J.cron.alDia(J.p); if (J.cron.pasos.length > antes || J.p.termino) { postMessage({ que: 'paso', yo, v: r.v, l, ...estado(antes) }); n++; const falta = ms - (performance.now() - t); await espera(solo ? 0 : Math.max(0, esAccion ? falta : falta / 2)); if (solo) break; } else await espera(0);
+      comparar(); const l = LADOS.find(x => J.juega[x] === 'ia' && J.p.pregunta(x)); if (!l) break; const antes = J.cron.pasos.length, n0 = J.p.dec.length, c = J.cab[l]; let r;
+      if (J.pensada?.n !== n0 || J.pensada.l !== l) { J.pensada = { n: n0, l }; try { J.pensada.r = c.pensar(l, NIVEL[J.nivel]); } catch { J.pensada.mal = true; } } const { r: idea, mal } = J.pensada; if (!solo && !await leida(yo)) break;
+      try { if (mal) throw Error('No pudo pensar esa jugada.'); r = mover(J.p, { pensar: () => idea, rapida: (...x) => c.rapida(...x) }, l, null, J.cron.antes); await juntas(); } catch { r = await otraCosa(l, n0); if (turno !== yo) return { viejo: true }; } fila(l, r);
+      J.cron.alDia(J.p); if (J.cron.pasos.length > antes || J.p.termino) { postMessage({ que: 'paso', yo, v: r.v, l, ...estado(antes) }); mostrada(J.cron.pasos.slice(antes)); n++; if (solo) break; } await espera(0);
     }
     return J && J.yo === yo ? { n, ...estado() } : { viejo: true };
   },
   pausar() { if (J) J.pausa = true; return {}; },
+  ritmo({ v }) { if (J && v > 0) J.ritmo = v; return {}; },
   /* qué haría la IA en tu lugar, viendo solo lo que ves vos */
   consejo({ l, ms = 1500 }) { return aconseja(l, ms); },
   /* vuelve al principio de tu última acción */
@@ -43,7 +48,7 @@ const PEDIDOS = {
   },
   nivel({ nivel }) { if (NIVEL[nivel]) J.nivel = nivel; return {}; },
   /* la partida entera, para guardarla: pasos con la mesa, números y lo que aprendió cada mazo */
-  async cierre() { const { p, cron, filas, repaso } = J; cron.cierra(p); comparar(); const r = { cartas: cron.cartas, pasos: cron.pasos }; return { fin: { gana: p.gana, manos: p.mano, bases: LADOS.map(l => Math.max(0, p.jugador(l).base.remainingHp)) }, ...r, numeros: enNumeros(r), aprendio: conCodigo(p, repasar(filas, p.gana, P, J.S)), repaso: repaso.sort((a, b) => b.baja - a.baja).slice(0, 8), dec: p.dec }; },
+  async cierre() { const { p, cron, filas, repaso } = J; cron.cierra(p); comparar(); const r = { cartas: cron.cartas, pasos: cron.pasos.map(conRitmo) }; return { fin: { gana: p.gana, manos: p.mano, bases: LADOS.map(l => Math.max(0, p.jugador(l).base.remainingHp)) }, ...r, numeros: enNumeros(r), aprendio: conCodigo(p, repasar(filas, p.gana, P, J.S)), repaso: repaso.sort((a, b) => b.baja - a.baja).slice(0, 8), dec: p.dec }; },
   /* muchas partidas rápidas entre dos mazos, para saber quién gana más. Manda cada resultado apenas lo tiene */
   async simular({ datos, hojas, n = 10, desde = 0 }) {
     const yo = ++turno; J = null; let hechas = 0;
@@ -55,10 +60,14 @@ const PEDIDOS = {
   },
   frenar() { turno++; return {}; },
   /* una partida guardada, para mirarla paso a paso */
-  async repetir({ datos, dec }) { const r = await repetir(motor, datos, dec); return { cartas: r.cartas, pasos: r.pasos, fin: r.fin, numeros: enNumeros(r) }; }
+  async repetir({ datos, dec }) { const r = await repetir(motor, datos, dec); return { cartas: r.cartas, pasos: r.pasos.map(conRitmo), fin: r.fin, numeros: enNumeros(r) }; }
 };
 
 /* ---------- por dentro ---------- */
+/* desde cuándo está a la vista la última jugada, y cuánto lleva leerla */
+function mostrada(l) { J.desde = performance.now(); J.leer = l.reduce((s, p) => s + lectura(p), 0); }
+/* espera a que se termine de leer. Devuelve si hay que seguir */
+async function leida(yo) { await espera(0); while (J?.yo === yo && !J.pausa && J.ritmo) { const f = J.desde + J.leer / J.ritmo - performance.now(); if (f <= 0) break; await espera(Math.min(f, 60)); } return J?.yo === yo && !J.pausa; }
 /* las dos cabezas siguen a la mesa de verdad */
 async function juntas() { const { p, cab } = J; for (const l of LADOS) cab[l] = await cab[l].alDia(p); }
 async function uno(l, k) {
@@ -114,4 +123,4 @@ function comparar() {
 
 /* los pedidos van de a uno, salvo los que frenan */
 let fila_ = Promise.resolve();
-globalThis.onmessage = ({ data: { id, que, ...x } }) => { const hace = async () => { try { postMessage({ id, ...await PEDIDOS[que](x) }); } catch (e) { postMessage({ id, error: String(e?.message || e).split('\n')[0].slice(0, 300) }); } }; if (que === 'pausar' || que === 'frenar') hace(); else fila_ = fila_.then(hace); };
+globalThis.onmessage = ({ data: { id, que, ...x } }) => { const hace = async () => { try { postMessage({ id, ...await PEDIDOS[que](x) }); } catch (e) { postMessage({ id, error: String(e?.message || e).split('\n')[0].slice(0, 300) }); } }; if (['pausar', 'frenar', 'ritmo'].includes(que)) hace(); else fila_ = fila_.then(hace); };
