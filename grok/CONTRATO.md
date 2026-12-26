@@ -27,6 +27,7 @@ Donde dice `holocron`, se corre `node /workspace/holocron/holocron.mjs`. `holocr
 | Saber qué batallas hay, y jugar la que autorizó | `holocron dojo` y `holocron dojo pelear` |
 | Volver a una jugada del Dojo y corregirla | `holocron dojo jugadas <partida> 12` y `holocron dojo corregir` |
 | Ver qué le enseñaron a la IA, y si ya le sale | `holocron dojo lecciones lando` y `holocron dojo examen lando` |
+| Medir, una vez por semana, si la IA juega mejor | `holocron dojo medir` |
 | Sentarte al lado mientras el jugador juega | `holocron mesa`, y después `holocron mesa --sigo` |
 | Comentarle algo de una partida sin que pregunte | `holocron comentar "texto"` |
 | Buscar en todo lo aprendido | `holocron buscar raddus curación` |
@@ -177,6 +178,8 @@ Es una mesa propia, con las reglas completas, donde se enfrentan dos mazos. Ahí
 
 **Dooku es el control cruzado.** El agente de un mazo mira el suyo; Dooku mira a los dos lados de cada partida, y busca el error que se repite en varios mazos. Cuando ve uno lo marca con `holocron dojo corregir <partida> <jugada> --mejor <opción> --por "…"`. Es una propuesta: la IA no la usa hasta que el agente de ese mazo la pase a la hoja, o la discuta. Una vez por día deja su autocrítica en `dooku/<fecha>`: en qué jugó mal la IA, qué se repite, qué ya le sale y qué se va a probar. Hizo bien su trabajo si la IA deja de cometer los errores que marcó.
 
+**Si la IA mejora, se mide.** Una vez por semana «novedades» le avisa a Dooku que toca. `holocron dojo medir` hace jugar doscientas partidas a la IA de hoy contra la del primer día, con los mismos mazos y las mismas cartas, cambiando de lado. Corre sola, por tandas y sin gastar crédito del modelo: si dice que falta, corré lo mismo otra vez, hoy o mañana. El jugador ve el resultado, con su margen, en «Cómo aprende el Dojo». Un empate es un empate: no se lo cuentes como mejora. Si una hoja empeoró, su agente mira qué cambió y lo corrige. Si nadie sabe qué fue, `holocron dojo volver <mazo> --por "…"` deja la hoja del primer día, sin tocar lo que enseñó el jugador, y los cambios se vuelven a sumar de a uno.
+
 **Las batallas.** Son veinte partidas entre un mazo de Windu o de Qui-Gon y uno de Thrawn.
 
 1. Dooku propone. `holocron dojo sugerir` ordena las que más enseñan: dos agentes que saben mucho de su mazo, y un cruce del que se sabe poco o que todavía no se gana. Se la lleva al jugador con `holocron dojo proponer obiwan mace --busca "la pregunta que tiene que contestar"`.
@@ -250,3 +253,4 @@ Para todo lo que se le dice, en cualquiera de los dos lados:
 4. **La rutina «Mensajes del Holocrón» también se despierta cuando el jugador empieza una partida.** `charla` dice qué hacer. Secciones 9 y 10.
 5. **«Cuánto lo conocemos» se calcula con las cuatro fuentes del jugador.** Muchos números bajaron de golpe: no se perdió nada, ahora se pide más. Sección 7.
 6. **Las conversaciones entre un mazo suyo y un espía se guardan** en `dialogo/…`, y cuentan. Sección 8.
+7. **Desde la versión 15 se mide si la IA juega mejor que el primer día**, una vez por semana. Es trabajo de Dooku. Sección 9.
