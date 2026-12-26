@@ -149,6 +149,13 @@ export class Cabeza {
   get enAccion() { const g = this.p.g; return !g.isEnded && g.currentActionWindow != null && g.getCurrentOpenPrompt() === g.currentActionWindow; }
   seguir(dec) { this.p.g.tomar(); try { for (const x of dec.slice(this.p.dec.length)) this.una(x); } finally { this.p.g.dejar(); } }
   una(x) { if (this.enAccion) { this.base = this.p.g.marcar(); this.base.previo = null; this.pref = []; } this.p.aplicar(x[0], x[1]); this.p.dec.push(x); this.pref.push(x); }
+  /* cómo está una mesa, en una línea */
+  vista(p) { const s = this.lec.mesa(p, 'a', null); for (const x of [s.a, s.b]) x.un.sort((a, b) => a.u < b.u ? -1 : 1); return quieta(s) + JSON.stringify([s.turno, s.paso, s.a.un.map(u => u.u), s.b.un.map(u => u.u), ...LADOS.map(l => [p.jugador(l).hand.map(c => c.uuid).sort(), p.pregunta(l)?.tipo])]); }
+  /* la copia tiene que estar siempre igual que la mesa de verdad. Si algo la corrió, se arma otra con las mismas decisiones: así la IA nunca piensa sobre una mesa que no existe */
+  async alDia(mesa) {
+    try { this.seguir(mesa.dec); if (this.vista(this.p) === this.vista(mesa)) return this; } catch { /* si no pudo seguirla, también se arma otra */ }
+    const c = await Cabeza.abrir(mesa.motor, { semilla: mesa.semilla, ...mesa.mazos }, this.P, mesa.dec, this.s, this.S); c.arreglos = (this.arreglos || 0) + 1; return c;
+  }
   pregunta(l) { this.p.g.currentActionWindow?.mostrar(); return this.p.pregunta(l); }
   carta(u) { return this.p.g.findAnyCardInAnyList(u); }
   /* lo que vale en promedio una carta de las que quedan en el propio mazo */
@@ -171,8 +178,8 @@ export class Cabeza {
       if (x > v) { v = x; m = o; }
     } return m.k;
   }
-  /* nombrar una carta: la más cara de la lista del rival que todavía no se vio */
-  nombre(y, q) { const r = this.p.jugador(otro(y)), v = new Map(); for (const c of [...r.drawDeck, ...r.hand]) v.set(c.title, (v.get(c.title) || 0) + 1 + this.lec.ficha(c).costo * 0.4 + Math.max(0, this.lec.ficha(c).pMano)); return [...v].filter(x => q.lista.includes(x[0])).sort((a, b) => b[1] - a[1])[0]?.[0] || q.lista[0]; }
+  /* nombrar una carta: la más cara de la lista del rival que todavía no se vio. Si piden un rasgo, el que más pesa entre sus unidades */
+  nombre(y, q) { const r = this.p.jugador(otro(y)), v = new Map(); for (const c of [...r.drawDeck, ...r.hand]) v.set(c.title, (v.get(c.title) || 0) + 1 + this.lec.ficha(c).costo * 0.4 + Math.max(0, this.lec.ficha(c).pMano)); for (const c of r.getArenaUnits()) for (const x of this.p.dato(c).traits || []) { const n = q.lista.find(z => z.toLowerCase() === x); if (n) v.set(n, (v.get(n) || 0) + 1 + c.getPower()); } return [...v].filter(x => q.lista.includes(x[0])).sort((a, b) => b[1] - a[1])[0]?.[0] || q.lista[0]; }
   opciones(q, y) { if (q.tipo === 'reparto') { const l = repartos(q, u => this.carta(u), y); return l.length ? l : [['r', []]]; } if (q.tipo === 'nombre') return [['t', this.nombre(y, q)]]; if (q.tipo === 'numero' && q.ops.length > 4) return [q.ops.at(-1).k, q.ops[0].k, q.ops[q.ops.length >> 1].k]; const l = q.ops.filter(o => !o.atras).map(o => o.k); return l.length ? l : q.ops.map(o => o.k); }
   /* cuánto vale para l la mesa como quedó */
   hoja(l, sabe, mano) { const s = this.lec.mesa(this.p, l, sabe); this.nodos++; if (!s.fin && (s.m !== mano || !this.enAccion)) cerrada(s); s.v = valor(s, this.P, this.prom, this.S); return s; }
@@ -264,11 +271,11 @@ export class Cabeza {
     const cambia = v < t / N !== (azar > 0 && this.azar() < 0.15), o = q.ops.find(o => cambia ? /^Mulligan/.test(o.k[2]) : /^Keep/.test(o.k[2])) || q.ops[0]; return { l, tipo: 'mulligan', v: cambia ? t / N : v, cambia, dec: [[l, o.k, '']] };
   }
 }
-/* lleva a la mesa de verdad lo que decidió la cabeza. Si en el medio aparece algo que no se podía saber, corta ahí y se vuelve a pensar */
+/* lleva a la mesa de verdad lo que decidió la cabeza. Si en el medio aparece algo que no se podía saber, corta ahí y se vuelve a pensar. Después hay que poner al día las cabezas */
 export function mover(mesa, cabeza, l, op, mira) {
-  const r = cabeza.pensar(l, op), pone = (k, por = '') => { const x = [l, k, por]; mira?.(mesa, x); mesa.aplicar(l, k); mesa.dec.push(x); mesa.solas(mira); }; let n = 0;
+  const r = cabeza.pensar(l, op) || {}, pone = (k, por = '') => { const x = [l, k, por]; mira?.(mesa, x); mesa.aplicar(l, k); mesa.dec.push(x); mesa.solas(mira); }; let n = 0;
   for (const [y, k, , sola] of r.dec || []) { if (sola || y !== l) continue; const q = mesa.pregunta(l); if (!q || n && q.tipo === 'accion') break; const z = vale(q, k); if (!z) break; pone(z, n ? '' : r.por); n++; }
-  if (!n) { const q = mesa.pregunta(l); pone(q.tipo === 'accion' ? q.ops.find(o => o.k[2] === 'Pass')?.k || q.ops[0].k : cabeza.rapida(l, q)); r.emergencia = true; } cabeza.seguir(mesa.dec); return r;
+  if (!n) { const q = mesa.pregunta(l); pone(q.tipo === 'accion' ? q.ops.find(o => o.k[2] === 'Pass')?.k || q.ops[0].k : cabeza.rapida(l, q)); r.emergencia = true; } return r;
 }
 
 /* ---------- lo que deja una partida ---------- */
@@ -277,6 +284,8 @@ export function mover(mesa, cabeza, l, op, mira) {
 export function repasar(filas, gana, P, S, paso = 0.006, tope = 0.02) {
   const D = { a: {}, b: {} }, n = filas.length; if (!n || !gana) return D; const suma = (l, i, j, d) => { const x = D[l][i] ||= [0, 0]; x[j] += d; };
   for (const [y, s, v] of filas) { const mal = (gana === y ? 1 : 0) - creible(v), d = paso * mal * Math.min(1, 40 / n); for (const c of s.a.mano) suma(y, c.f.i, 0, d); for (const u of s.a.un) if (!u.f.tok) suma(y, u.f.i, 1, d); for (const u of s.b.un) if (!u.f.tok) suma(otro(y), u.f.i, 1, -d); }
+  /* si todas las cartas de un mazo suben o bajan juntas, eso habla del cruce y no de las cartas. Se saca ese promedio, y queda cuáles rindieron más o menos que las demás */
+  for (const l of LADOS) for (const j of [0, 1]) { const x = Object.values(D[l]).filter(x => x[j]), m = x.reduce((s, x) => s + x[j], 0) / (x.length || 1); for (const y of x) y[j] -= m; }
   for (const l of LADOS) for (const [i, x] of Object.entries(D[l])) { x[0] = Math.max(-tope, Math.min(tope, x[0])); x[1] = Math.max(-tope, Math.min(tope, x[1])); if (Math.abs(x[0]) < 0.001 && Math.abs(x[1]) < 0.001) delete D[l][i]; else D[l][i] = x.map(z => Math.round(z * 1e4) / 1e4); } return D;
 }
 /* lo aprendido se guarda con el código de cada carta, que es como la nombra todo el Holocrón */
@@ -289,7 +298,7 @@ export const conBase = (P, hojas, datos) => Object.fromEntries(LADOS.map(l => [l
 export async function jugarSola(motor, P, datos, hojas, { op = {}, semilla = 7, sigue = () => true, respira } = {}) {
   const S = conBase(P, hojas, datos), p = await Partida.abrir(motor, datos), cab = {}, filas = []; for (const l of LADOS) cab[l] = await Cabeza.abrir(motor, datos, P, p.dec, semilla * 31 + (l === 'a' ? 1 : 2), saberDe(motor, l, datos, S));
   for (let k = 0; k < 1500 && !p.termino && sigue(); k++) {
-    const l = LADOS.find(x => p.pregunta(x)); if (!l) break; cab[l].seguir(p.dec); const mira = p.pregunta(l).tipo === 'accion' && cab[l].lec.mesa(p, l, new Set(p.jugador(l).hand.map(x => x.uuid)));
+    const l = LADOS.find(x => p.pregunta(x)); if (!l) break; cab[l] = await cab[l].alDia(p); const mira = p.pregunta(l).tipo === 'accion' && cab[l].lec.mesa(p, l, new Set(p.jugador(l).hand.map(x => x.uuid)));
     const r = mover(p, cab[l], l, op.a ? op[l] : op); if (mira && r.v > 0 && r.v < 1) filas.push([l, mira, r.v]); if (respira && k % 6 === 5) await respira();
   }
   if (!p.termino) return null; return { semilla: datos.semilla, gana: p.gana, manos: p.mano, aprendio: conCodigo(p, repasar(filas, p.gana, P, S)), dec: p.dec };

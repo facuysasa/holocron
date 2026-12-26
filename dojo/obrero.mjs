@@ -22,13 +22,13 @@ const PEDIDOS = {
     J = { yo, datos, p, cron, cab, juega, nivel: NIVEL[nivel] ? nivel : 'normal', hojas, S, filas, repaso, acciones, pausa: false }; cron.alDia(p); return estado();
   },
   /* lo que eligió la persona: una respuesta del motor */
-  async elegir({ l, k }) { const q = J.p.pregunta(l); if (!q) return estado(); anotar(l, q, k); uno(l, k); return estado(); },
+  async elegir({ l, k }) { const q = J.p.pregunta(l); if (!q) return estado(); anotar(l, q, k); await uno(l, k); return estado(); },
   /* juega la IA hasta que le toque a una persona, se termine o la frenen */
   async seguir({ espera: ms = 0, uno: solo = false }) {
     const yo = J.yo; J.pausa = false; let n = 0;
     while (J && J.yo === yo && !J.pausa && !J.p.termino) {
       const l = LADOS.find(x => J.juega[x] === 'ia' && J.p.pregunta(x)); if (!l) break; const t = performance.now(), antes = J.cron.pasos.length, esAccion = J.p.pregunta(l).tipo === 'accion', n0 = J.p.dec.length; let r;
-      try { r = mover(J.p, J.cab[l], l, NIVEL[J.nivel], J.cron.antes); J.cab[otro(l)].seguir(J.p.dec); } catch { r = await otraCosa(l, n0); if (turno !== yo) return { viejo: true }; } fila(l, r);
+      try { r = mover(J.p, J.cab[l], l, NIVEL[J.nivel], J.cron.antes); await juntas(); } catch { r = await otraCosa(l, n0); if (turno !== yo) return { viejo: true }; } fila(l, r);
       J.cron.alDia(J.p); if (J.cron.pasos.length > antes || J.p.termino) { postMessage({ que: 'paso', yo, v: r.v, l, ...estado(antes) }); n++; const falta = ms - (performance.now() - t); await espera(solo ? 0 : Math.max(0, esAccion ? falta : falta / 2)); if (solo) break; } else await espera(0);
     }
     return J && J.yo === yo ? { n, ...estado() } : { viejo: true };
@@ -59,15 +59,16 @@ const PEDIDOS = {
 };
 
 /* ---------- por dentro ---------- */
-function uno(l, k) {
-  const { p, cron, cab } = J, x = [l, k, '']; if (J.juega[l] === 'vos' && p.pregunta(l)?.tipo === 'accion') J.acciones.push(p.dec.length); cron.antes(p, x); p.aplicar(l, k); p.dec.push(x); const q = p.pregunta(l); if (!q?.varias || !q.ya?.length) p.solas(cron.antes); for (const y of LADOS) cab[y].seguir(p.dec);
-  cron.alDia(p);
+/* las dos cabezas siguen a la mesa de verdad */
+async function juntas() { const { p, cab } = J; for (const l of LADOS) cab[l] = await cab[l].alDia(p); }
+async function uno(l, k) {
+  const { p, cron } = J, x = [l, k, '']; if (J.juega[l] === 'vos' && p.pregunta(l)?.tipo === 'accion') J.acciones.push(p.dec.length); cron.antes(p, x); p.aplicar(l, k); p.dec.push(x); const q = p.pregunta(l); if (!q?.varias || !q.ya?.length) p.solas(cron.antes); cron.alDia(p); await juntas();
 }
 /* con unas pocas combinaciones de cartas el motor se traba. La mesa se arma como estaba antes de esa jugada, y la IA hace otra cosa */
 async function otraCosa(l, n) {
   const { yo, datos, juega, hojas, nivel, filas, repaso, p } = J, arma = async () => { await PEDIDOS.abrir({ datos, dec: p.dec.slice(0, n), juega, hojas, nivel, filas: filas.filter(x => x[3] <= n), repaso }); J.yo = turno = yo; };
   await arma(); const q = J.p.pregunta(l), ks = q.tipo === 'accion' ? q.ops.filter(o => o.k[2] === 'Pass').map(o => o.k) : q.varias ? [null] : [J.cab[l].rapida(l, q), ...q.ops.map(o => o.k)];
-  for (const k of ks) try { if (k) uno(l, k); else { mover(J.p, J.cab[l], l, NIVEL.rapida, J.cron.antes); J.cab[otro(l)].seguir(J.p.dec); } return {}; } catch { await arma(); }
+  for (const k of ks) try { if (k) await uno(l, k); else { mover(J.p, J.cab[l], l, NIVEL.rapida, J.cron.antes); await juntas(); } return {}; } catch { await arma(); }
   throw Error('El motor no pudo seguir con esta partida.');
 }
 /* mientras la persona piensa, la IA ya va mirando esa jugada: el consejo sale al instante y el repaso del final no la hace esperar */
@@ -81,7 +82,7 @@ function estado(desde = J.vistos || 0) {
 /* guarda cómo veía la mesa quien acaba de actuar, para aprender al final */
 function fila(l, r) { if (r.tipo === 'accion' && r.v > 0 && r.v < 1) { const c = J.cab[l]; J.filas.push([l, c.lec.mesa(J.p, l, new Set(J.p.jugador(l).hand.map(x => x.uuid))), r.v, J.p.dec.length]); } }
 function aconseja(l, ms = 1500) {
-  const q = J.p.pregunta(l); if (!q) return { l: [] }; const c = J.cab[l]; c.seguir(J.p.dec); const r = c.pensar(l, { hondo: 2, tope: 14, ancho: 4, ms, cuenta: true }); J.idea = { n: J.p.dec.length, l, r, t: q.tipo };
+  const q = J.p.pregunta(l); if (!q) return { l: [] }; const r = J.cab[l].pensar(l, { hondo: 2, tope: 14, ancho: 4, ms, cuenta: true }); if (!r) return { l: [] }; J.idea = { n: J.p.dec.length, l, r, t: q.tipo };
   return { tipo: q.tipo, v: creible(r.v), l: (r.r || []).slice(0, 4).map(x => ({ o: x.t || '', t: (q.tipo === 'accion' ? contada(l, x) : '') || decir(l, x.hechas, q) || x.t, v: creible(x.v), resp: x.resp ? enFrase(x.resp.msg || [], J.datos, otro(l)) : '' })), hace: r.dec ? HACE[q.tipo]?.(r, decir(l, r.dec, q)) || (decir(l, r.dec, q) && `Yo elegiría ${decir(l, r.dec, q)}.`) : '' };
 }
 const HACE = { mulligan: r => r.cambia ? 'Yo cambiaría la mano entera.' : 'Yo me quedaría con esta mano.', initiative: () => 'Yo arrancaría con la iniciativa.', recurso: (r, t) => t ? `Yo pondría de recurso: ${t}.` : 'Yo no pondría ningún recurso en esta mano.' };
@@ -90,7 +91,7 @@ const contada = (l, x) => enFrase(x.msg || [], J.datos, l) || x.t || '';
 function decir(l, dec, q) { const n = u => { const c = J.p.g.findAnyCardInAnyList(u); return c ? c.isBase?.() ? c.controller?.id === l ? 'tu base' : 'la base' : c.title : ''; }; return dec.filter(x => x[0] === l && !x[3]).map(([, k]) => k[0] === 'c' || k[0] === 'm' ? n(k.at(-1)) : k[0] === 'r' ? k[1].map(([u, x]) => `${x} a ${n(u)}`).join(' y ') : k[0] === 't' || k[0] === 'n' ? String(k[1]) : q?.ops.find(o => String(o.k) === String(k) && !o.fin)?.t || '').filter(Boolean).join(', '); }
 /* compara lo que hizo la persona con lo que haría la IA, para el repaso del final */
 function anotar(l, q, k) {
-  if (q.tipo !== 'accion') return; let i = J.idea; if (!i || i.n !== J.p.dec.length || i.l !== l) { aconseja(l, 500); i = J.idea; } const r = i.r, o = q.ops.find(o => String(o.k) === String(k) || o.uu?.includes(k[1])), x = r.r?.find(x => x.t === o?.t); if (r.v > 0 && r.v < 1) J.filas.push([l, J.cab[l].lec.mesa(J.p, l, new Set(J.p.jugador(l).hand.map(x => x.uuid))), r.v, J.p.dec.length]);
+  if (q.tipo !== 'accion') return; let i = J.idea; if (!i || i.n !== J.p.dec.length || i.l !== l) { aconseja(l, 500); i = J.idea; } if (i?.n !== J.p.dec.length) return; const r = i.r, o = q.ops.find(o => String(o.k) === String(k) || o.uu?.includes(k[1])), x = r.r?.find(x => x.t === o?.t); if (r.v > 0 && r.v < 1) J.filas.push([l, J.cab[l].lec.mesa(J.p, l, new Set(J.p.jugador(l).hand.map(x => x.uuid))), r.v, J.p.dec.length]);
   const m = J.p.mano, de = creible(r.v), baja = x && de - creible(x.v); if (x && r.r[0] !== x && baja > 0.015) J.repaso.push({ n: J.p.dec.length, m, hizo: contada(l, x), mejor: contada(l, r.r[0]), baja: Math.round(baja * 100), de: Math.round(de * 100) });
 }
 
