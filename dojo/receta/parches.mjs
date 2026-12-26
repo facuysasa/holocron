@@ -94,6 +94,12 @@ import `, 'primero'],
     [`            this._activeAttack = attack;`, `            apuntar(this);
             this._activeAttack = attack;`]
   ],
+  /* al volver atrás, una ficha creada mientras se probaba deja de existir, y la próxima se llama igual: la referencia guardada tiene que ser la de esta, no la de aquella */
+  'core/lki/LkiRegistry.ts': [
+    [`        if (existing) {
+            return existing;`, `        if (existing && existing.getCardForEngine() === card) {
+            return existing;`]
+  ],
   'core/snapshot/GameStateManager.ts': [
     [`import type { GameObjectId } from '../GameObjectUtils';`, `import type { GameObjectId } from '../GameObjectUtils';
 import { diario } from '../GameObjectUtils';`],
