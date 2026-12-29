@@ -70,12 +70,16 @@ const btn = (t, a, d = '', cls = '') => `<button type="button" class="btn ${cls}
 const irA = (t, v, cls = '') => `<a class="btn ${cls}" href="#${v}">${t}</a>`;
 
 /* vistas: el estado de lo que se está mirando y los bloques, que se vuelven a pintar solos cuando cambia la memoria */
-const U = { filtro: '', busca: '', historia: 0, paso: 0, apuntes: 'todos', torneo: 64, abiertos: new Set() };
-const B = {}, VISTAS = {}, LUEGO = {}, ACC = {}, CAMBIA = {};
+const U = { filtro: '', busca: '', historia: 0, paso: 0, apuntes: 'todos', torneo: 64, pliegos: {} };
+const B = {}, VISTAS = {}, LUEGO = {}, ACC = {}, CAMBIA = {}, RESUMEN = {};
 const bloque = (k, cls = '', tag = 'section', arg = '') => `<${tag} class="${cls}" data-b="${k}"${arg ? ` data-arg="${esc(arg)}"` : ''}>${B[k](arg)}</${tag}>`;
 /* si estabas leyendo lo último de la charla, lo sigue mostrando */
-function pintar(...ks) { for (const k of ks) $$(`[data-b="${k}"]`).forEach(e => { const f = document.activeElement, abajo = e.matches('.hilo') && e.scrollHeight - e.scrollTop - e.clientHeight < 90; if (!(e.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.type !== 'checkbox')) e.innerHTML = unir(B[k](e.dataset.arg || '')); if (abajo) bajarHilo(e); }); }
+function pintar(...ks) { for (const k of ks) $$(`[data-b="${k}"]`).forEach(e => { const f = document.activeElement, abajo = e.matches('.hilo') && e.scrollHeight - e.scrollTop - e.clientHeight < 90; if (!(e.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.type !== 'checkbox')) e.innerHTML = unir(B[k](e.dataset.arg || '')); if (abajo) bajarHilo(e); }); for (const k of ks) if (RESUMEN[k]) $$(`[data-res="${k}"]`).forEach(e => { e.innerHTML = unir(RESUMEN[k](e.dataset.arg)); }); }
 const heroe = ({ foto: f, jefe, color, t, lema, dice, extra = '' }) => `<header class="heroe b-${color}"><div class="cine">${foto(f) ? `<img src="${esc(foto(f))}" alt="">` : '<span class="estrellas"></span>'}</div>
   <div class="hc">${jefe ? `<button type="button" class="hjefe" data-a="ficha" data-id="${jefe}" aria-label="Ver a ${agente(jefe).n}">${foto('j-' + jefe) ? `<span class="cara xl ${color}"><img src="${esc(foto('j-' + jefe))}" alt="${agente(jefe).n}"></span>` : cara(jefe, 'xl', color)}</button>` : ''}<div class="ht"><h1>${t}</h1>${lema ? `<p class="lema">${lema}</p>` : ''}${dice ? `<p class="dice"><b class="t-${color}">${agente(jefe).n}</b> <span>«${dice}»</span></p>` : ''}${extra}</div></div></header>`;
 const vacio = (t, extra = '') => `<div class="vacio"><p>${t}</p>${extra}</div>`;
+/* subsecciones: cada página muestra una parte por vez y la dirección dice cuál («#mazo/obiwan/rivales»). Sin nada, va la primera */
+const partes = (base, l, cual) => { const i = Math.max(0, l.findIndex(x => x[0] === cual)); return `<nav class="subm" aria-label="Partes de esta página">${l.map(([k, n], j) => `<a href="#${base}${j ? '/' + k : ''}" data-a="parte" ${j === i ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav><div class="parte">${l[i][2]()}</div>`; };
+/* un panel que se abre y se cierra. Cerrado muestra el título y, en un renglón, lo más importante de adentro. Se acuerda de cómo lo dejaste */
+const pliego = (k, color, t, id = '', abierto = false) => { const si = U.pliegos[k] ?? abierto; return `<section class="panel b-${color} plg"><h2><button type="button" data-a="pliega" data-k="${k}" data-id="${esc(id)}" aria-expanded="${si}"><span>${t}</span>${RESUMEN[k] ? `<small data-res="${k}" data-arg="${esc(id)}">${RESUMEN[k](id)}</small>` : ''}</button></h2>${si ? bloque(k, '', 'div', id) : ''}</section>`; };
 const plegable = (t, dentro, cls = '') => `<details class="${cls}"><summary>${t}</summary><div>${dentro}</div></details>`;

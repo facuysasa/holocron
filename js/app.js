@@ -23,6 +23,7 @@ function ir(igual) {
   if (dlg.open && !igual) { debajo.length = 0; dlg.close(); } if (otra) Object.assign(U, { copiado: '', archivo: '', resp: '', releido: '', dejado: '', cx: '', grok: '', real: false, todasPart: false, todosRaros: false, qr: false, sacar: '', pedido: '', buscaG: '' }); mapa?.fin(); mapa = null; vista = location.hash; document.body.dataset.vista = v;
   app.innerHTML = unir(VISTAS[v](a)); const m = MADRE[v] || v; document.title = `${{ mazo: mazo(a[0])?.n, rival: mazo(a[0])?.n, hoja: mazo(a[0])?.n && `Cómo juega ${mazo(a[0]).n}`, combo: combo(a[0])?.n, informe: a[0], conexion: 'Conexión', gustos: 'Tus gustos' }[v] || SECCIONES.find(x => x[0] === m)?.[1] || 'Holocrón'} · Holocrón`;
   $$('#nav a, #abajo a').forEach(x => x.dataset.v === m ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')); $('#abajo button').classList.toggle('on', !ABAJO.includes(m)); LUEGO[v]?.(a);
+  const sm = $('.subm [aria-current]'); if (sm) sm.parentNode.scrollLeft = sm.offsetLeft - (sm.parentNode.clientWidth - sm.offsetWidth) / 2;
   if (!igual) { scrollTo(0, alturas[turno] || 0); $('#nav a[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
 }
 addEventListener('hashchange', () => ir());
@@ -57,7 +58,10 @@ async function cargarPaquete(a) {
 /* ---------- acciones ---------- */
 const cambiaCarta = d => { if (U.cartaDe) { const s = debajo.length; verCarta(U.cartaDe); debajo.length = s; } };
 const ACCIONES = {
-  cerrar, ficha: d => fichaAgente(d.id), mas: () => dialogo(`<h2>Más</h2><ul class="mas-l">${[...SECCIONES.filter(s => !ABAJO.includes(s[0])), ['conexion', 'Conexión', 'llave']].map(([k, n, i]) => `<li><a href="#${k}">${cara({ hyperspace: 'r2d2', nuevos: 'quigon', cartas: 'han', agentes: 'windu', memoria: 'huyang', conexion: 'gnk', dojo: 'dooku' }[k], 'm')}<b>${n}</b></a></li>`).join('')}</ul><div class="botones">${btn('Cerrar', 'cerrar')}<small class="gris">Versión ${VERSION}</small></div>`, 'hoja-baja'), renovar,
+  cerrar, ficha: d => fichaAgente(d.id),
+  pliega: (d, b) => { const s = b.closest('.plg'), si = b.getAttribute('aria-expanded') !== 'true'; U.pliegos[d.k] = si; b.setAttribute('aria-expanded', si); if (si) s.insertAdjacentHTML('beforeend', unir(bloque(d.k, '', 'div', d.id))); else $('[data-b]', s)?.remove(); },
+  /* cambiar de parte no es irse de la página: «volver» sale de ella, y la pantalla queda donde estaba */
+  parte: (d, b, e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); if (b.getAttribute('aria-current')) return; history.replaceState(history.state, '', b.getAttribute('href')); ir(true); const m = $('.subm'), y = $('.parte').getBoundingClientRect().top + scrollY - m.offsetHeight - $('.tope').offsetHeight - 14; if (scrollY > y) scrollTo(0, y); $('[aria-current]', m)?.focus({ preventScroll: true }); }, mas: () => dialogo(`<h2>Más</h2><ul class="mas-l">${[...SECCIONES.filter(s => !ABAJO.includes(s[0])), ['conexion', 'Conexión', 'llave']].map(([k, n, i]) => `<li><a href="#${k}">${cara({ hyperspace: 'r2d2', nuevos: 'quigon', cartas: 'han', agentes: 'windu', memoria: 'huyang', conexion: 'gnk', dojo: 'dooku' }[k], 'm')}<b>${n}</b></a></li>`).join('')}</ul><div class="botones">${btn('Cerrar', 'cerrar')}<small class="gris">Versión ${VERSION}</small></div>`, 'hoja-baja'), renovar,
   modo: d => { cambiar('ajuste/general', { modo: MODOS[d.v] ? d.v : 'entrenamiento' }); }, yoda: d => { decidir(d.id, d.v); const c = doc('consejo/' + d.id); if (d.v === 'si' && objeto(c?.senal)) globo('Anotado. Lo mido con tus próximas partidas.'); }, otraIdea: () => { U.idea = (U.idea || 0) + 1; pintar('yoda'); }, medir: d => cambiar('decision/' + d.id, { v: 'si', res: d.v === '1' ? 1 : -1, resf: ahora() }), dia: d => { U.dia = d.v; pintar('reporte'); },
   verGrogu: () => dialogo(`<section class="g-dlg" data-b="grogu">${B.grogu()}</section><div class="botones">${btn('Cerrar', 'cerrar', '', 'fino')}</div>`),
   responder: d => { const p = doc('pregunta/' + d.id), t = lista_(p?.op)[+d.v]; if (t) contestar(d.id, texto(t, 200)); },
@@ -142,7 +146,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('error', e => { if (e.target.dataset?.real !== undefined) e.target.remove(); }, true);
 
 /* el mismo número que CAJA en sw.js */
-const VERSION = 18, RECARGUE = 'holocron-recargue', Edicion = { nueva: 0, mire: 0, volvi: 0, toco: false };
+const VERSION = 19, RECARGUE = 'holocron-recargue', Edicion = { nueva: 0, mire: 0, volvi: 0, toco: false };
 $('.pie').insertAdjacentHTML('afterbegin', `<b>Versión ${VERSION}.</b> `);
 
 /* ---------- arranque ---------- */
