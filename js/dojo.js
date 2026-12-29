@@ -187,6 +187,11 @@ const juego = (id, k) => { const g = doc(k ? `repeticion/${id}-${k}` : 'juego/' 
 const partirMesa = c => { c = texto(c, 90); const m = c.match(/^(.+)-(\d+)$/); return m && !doc('juego/' + c) && doc('repeticion/' + c) ? [m[1], m[2]] : [c]; };
 const juegos = () => docs('juego').filter(([, g]) => objeto(g) && objeto(g.datos) && g.datos.a && g.datos.b).sort((x, y) => texto(y[1].f).localeCompare(texto(x[1].f)));
 const comoTermino = g => { const n = l => g.datos[l].n; if (g.serie) return `${n('a')} ganó ${g.serie.a} de ${g.serie.n}`; if (!g.gana) return 'Quedó sin terminar.'; return `${g.yo ? g.gana === g.yo ? 'Ganaste' : `Ganó ${n(g.gana)}` : `Ganó ${n(g.gana)}`} en la mano ${g.manos}${lista_(g.bases).length ? `, con su base en ${g.bases[g.gana === 'a' ? 0 : 1]}` : ''}.`.replace('Ganaste en', 'Ganaste en').replace(', con su base', g.yo && g.gana === g.yo ? ', con tu base' : ', con su base'); };
+/* un partido es la primera partida y sus revanchas con side. En datos.partido: de, el id de la primera; n, qué número es esta; va, cuántas había ganado cada uno antes; side, qué cambió cada uno de la lista con la que empezó.
+   Acá suma cómo quedó: va ya cuenta esta partida, y recien dice si alguien llegó justo ahora a dos */
+function partidoDe(g) { const p = objeto(g.datos.partido) ? g.datos.partido : {}, l = lista_(p.va), antes = [nro(l[0]), nro(l[1])], va = [antes[0] + (g.gana === 'a' ? 1 : 0), antes[1] + (g.gana === 'b' ? 1 : 0)]; return { de: texto(p.de, 60), n: Math.max(1, nro(p.n, 1)), antes, va, side: objeto(p.side) ? p.side : {}, recien: Math.max(...va) === 2 && Math.max(...antes) < 2 }; }
+/* todas las del mismo partido, en orden */
+const delPartido = id => { const g = juego(id), de = g && (partidoDe(g).de || id); return g ? juegos().filter(([k, x]) => k === de || partidoDe(x).de === de).sort((x, y) => partidoDe(x[1]).n - partidoDe(y[1]).n || texto(x[1].f).localeCompare(texto(y[1].f))) : []; };
 const relatoCorto = pasos => pasos.map(({ m, q, t, r }) => r?.length ? [m, q, t, r] : [m, q, t]);
 
 /* conclusion/<id>: lo que sacaron los agentes de una batalla o de una partida tuya. { resumen, claves: [{ t, por }], proba, de, f } */

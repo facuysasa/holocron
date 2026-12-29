@@ -37,7 +37,7 @@ const PASOS_DOJO = N => {
     [ic('leer'), 'Vuelve a la mesa', 'La próxima vez que te toque ese mazo, la IA juega con todo eso. Y arranca otra vuelta.']
   ];
 };
-B.coCamino = () => `<div class="p-cab"><h2>El camino de una partida</h2><span class="gris">con los números de tu Dojo</span></div><ol class="co">${PASOS_DOJO(numerosDojo()).map(([i, t, d, n, uno_, varios, nada]) => `<li class="${n ? 'si' : ''}"><span class="co-i">${i}</span><div><h3>${t}</h3><p>${d}</p>${nada ? `<p class="co-n">${n ? `<b>${n}</b> ${n === 1 ? uno_ : varios}` : nada}</p>` : ''}</div></li>`).join('')}</ol><p class="gris">Cada mazo aprende lo suyo: lo que le enseñás a uno no lo sabe otro. Por eso conviene repetir el rival que más te cuesta. Y cada duelo sube «Cuánto lo conocemos» de los dos mazos, más todavía si lo comentaste.</p>`;
+B.coCamino = () => `<div class="p-cab"><h2>El camino de una partida</h2><span class="gris">con los números de tu Dojo</span></div><ol class="co">${PASOS_DOJO(numerosDojo()).map(([i, t, d, n, uno_, varios, nada]) => `<li class="${n ? 'si' : ''}"><span class="co-i">${i}</span><div><h3>${t}</h3><p>${d}</p>${nada ? `<p class="co-n">${n ? `<b>${n}</b> ${n === 1 ? uno_ : varios}` : nada}</p>` : ''}</div></li>`).join('')}</ol><p class="gris">Cada mazo aprende lo suyo: lo que le enseñás a uno no lo sabe otro. Por eso conviene repetir el rival que más te cuesta. Cada duelo suma a lo que estudió el agente de los dos mazos, más todavía si lo comentaste. Y si pedís la revancha con side deck, después lee qué cambió cada uno y si sirvió, y corrige su plan para la próxima.</p>`;
 
 /* ---------- un caso, de punta a punta ---------- */
 /* { t: de qué trata, l: [[qué es, qué dice]…], pie } */

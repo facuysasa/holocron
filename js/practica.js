@@ -33,21 +33,66 @@ const sabeDj = (id, p) => {
   return `<div class="dj-s"><p><b>Juega con lo que sabe su agente:</b> ${l.length ? unirY(l) + '.' : 'todavía nada propio, solo la lógica general.'}</p>${p.plan ? `<p>${esc(p.plan)}</p>` : ''}<p class="gris">${p.base ? 'Es su primera hoja, armada con su lista. Su agente la corrige cuando estudia.' : p.hay ? `Su hoja es ${p.hf ? 'de ' + cuando(p.hf) : 'reciente'}${p.cambio ? `. Lo último que cambió: «${esc(p.cambio.replace(/\.$/, ''))}».` : '.'}${listaNueva(id) ? ` Después cambió su lista: ${esc(listaNueva(id))}. Ya juega con ella, y su agente va a corregir la hoja.` : ''}` : 'Su agente la escribe en su próxima vuelta.'} ${p.n ? `Jugó ${cant(p.n, 'partida', 'partidas')} acá y ganó ${p.g}${p.f ? `; la última vez que aprendió fue ${cuando(p.f)}` : ''}.` : 'Todavía no jugó acá.'}</p>${p.hay ? `<p><a href="#hoja/${esc(id)}">Ver su hoja completa</a></p>` : ''}</div>`;
 };
 /* las partidas que ya se jugaron */
-B.djUltimas = () => { const l = juegos(); return `<div class="p-cab"><h2>Tus partidas del Dojo</h2>${l.length ? `<p class="gris">Son práctica: no cuentan en «Qué tan bueno es».</p>` : ''}</div>${l.length ? `<ul class="dj-u">${l.slice(0, U.todasDj ? 60 : 8).map(([id, g]) => { const r = g.serie ? 'par' : g.yo ? g.gana === g.yo ? 'bien' : 'mal' : 'nada'; return `<li class="${r}"><a href="#${g.serie ? 'batalla' : 'repeticion'}/${esc(id)}"><b>${esc(g.datos.a.n)} contra ${esc(g.datos.b.n)}</b><span>${esc(comoTermino(g))}</span><small>${cuando(g.f)}${conclusion(id) ? `. ${esc(recorta(texto(conclusion(id).resumen, 600), 160))}` : ''}</small></a></li>`; }).join('')}</ul>${l.length > 8 && !U.todasDj ? btn('Ver todas', 'djTodas', '', 'mini') : ''}` : '<p class="gris">Todavía no jugaste ninguna. Cuando termines una, queda acá con su repetición y con lo que se te escapó.</p>'}`; };
+B.djUltimas = () => { const l = juegos(); return `<div class="p-cab"><h2>Tus partidas del Dojo</h2>${l.length ? `<p class="gris">Son práctica: no cuentan en «Qué tan bueno es».</p>` : ''}</div>${l.length ? `<ul class="dj-u">${l.slice(0, U.todasDj ? 60 : 8).map(([id, g]) => { const r = g.serie ? 'par' : g.yo ? g.gana === g.yo ? 'bien' : 'mal' : 'nada'; return `<li class="${r}"><a href="#${g.serie ? 'batalla' : 'repeticion'}/${esc(id)}"><b>${esc(g.datos.a.n)} contra ${esc(g.datos.b.n)}</b><span>${esc(comoTermino(g))}</span><small>${cuando(g.f)}${partidoDe(g).n > 1 ? `. Partida ${partidoDe(g).n} del partido, con side` : ''}${conclusion(id) ? `. ${esc(recorta(texto(conclusion(id).resumen, 600), 160))}` : ''}</small></a></li>`; }).join('')}</ul>${l.length > 8 && !U.todasDj ? btn('Ver todas', 'djTodas', '', 'mini') : ''}` : '<p class="gris">Todavía no jugaste ninguna. Cuando termines una, queda acá con su repetición y con lo que se te escapó.</p>'}`; };
 
 /* ---------- lo que queda al terminar ---------- */
 function guardarJuego({ id, datos, juega, nivel, deshizo, marcas }, c) {
-  const yo = ['a', 'b'].find(l => juega[l] === 'vos') || '', g = { datos, yo, nivel, gana: c.fin.gana, manos: c.fin.manos, bases: c.fin.bases, f: ahora(), dec: c.dec, relato: relatoCorto(c.pasos), repaso: c.repaso, ...(deshizo ? { deshizo } : {}), ...(marcas?.length ? { marcas: marcas.slice(0, 30).map(({ n, m, t }) => ({ n, m, t })) } : {}) };
+  const yo = ['a', 'b'].find(l => juega[l] === 'vos') || '', g = { datos, yo, nivel, gana: c.fin.gana, manos: c.fin.manos, bases: c.fin.bases, sale: c.pasos.find(x => x.m === 1 && x.q)?.q || '', f: ahora(), dec: c.dec, relato: relatoCorto(c.pasos), repaso: c.repaso, ...(deshizo ? { deshizo } : {}), ...(marcas?.length ? { marcas: marcas.slice(0, 30).map(({ n, m, t }) => ({ n, m, t })) } : {}) };
   poner('juego/' + id, g); if (g.gana) sumarPractica(datos, [{ gana: g.gana, aprendio: c.aprendio }]); return { id, g, aprendio: c.aprendio };
 }
 /* qué carta subió y qué carta bajó más, para contarlo */
 const movidas = (d, n = 2) => { const l = Object.entries(d || {}).map(([k, x]) => [k, x[0] + x[1]]).filter(x => Math.abs(x[1]) > .004 && !esLider(x[0])).sort((a, b) => b[1] - a[1]); return { sube: l.filter(x => x[1] > 0).slice(0, n).map(x => x[0]), baja: l.filter(x => x[1] < 0).slice(-n).reverse().map(x => x[0]) }; };
+/* ---------- la revancha con side ---------- */
+/* «entraron 2 Qui-Gon Jinn y salieron 2 Arrest» */
+/* cómo va el partido después de esta partida, contado para quien juega */
+function marcaPartido(g) {
+  const P = partidoDe(g), i = g.yo === 'b' ? 1 : 0, mias = P.va[i], suyas = P.va[1 - i], el = g.datos[otroLado(g.yo)].n; if (P.n < 2) return '';
+  return P.recien ? mias > suyas ? `Al mejor de tres, te llevaste el partido ${mias} a ${suyas}.` : `Al mejor de tres, el partido se lo llevó ${el}, ${suyas} a ${mias}.` : mias === suyas ? `En el partido van ${mias} a ${suyas}.` : mias > suyas ? `En el partido ganás ${mias} a ${suyas}.` : `En el partido perdés ${suyas} a ${mias}.`;
+}
+/* en la página de una partida: qué cambió cada uno, las otras del mismo partido y, si es la última, el botón para seguir */
+B.djPartido = id => {
+  const g = juego(id); if (!g?.yo) return ''; const l = delPartido(id), P = partidoDe(g), i = l.findIndex(x => x[0] === id), el = otroLado(g.yo), otra = (x, t) => x ? irA(`${t} ${partidoDe(x[1]).n}`, 'repeticion/' + x[0], 'mini') : '';
+  return `${P.n > 1 ? `<p><b>Partida ${P.n} del partido.</b> ${esc(marcaPartido(g))} De tu lado ${esc(dichoSide(P.side[g.yo]))}. Del lado de ${esc(g.datos[el].n)} ${esc(dichoSide(P.side[el]))}.</p>` : ''}<div class="botones">${otra(l[i - 1], 'Ver la partida')}${otra(l[i + 1], 'Ver la partida')}${l[i + 1] || DONDE !== 'app' ? '' : btn('Revancha con side deck', 'djRevancha', `data-id="${esc(id)}"`, 'mini lleno')}</div>`;
+};
+/* la ventana: se arranca de la lista de la partida anterior. A es la lista con la que empezó el partido; M y S, cómo van quedando el mazo y el side */
+const Sd = { id: '', g: null, larga: false, abrio: 0 };
+function abrirSide(id) {
+  const g = juego(id); if (!g?.yo) return; const el = otroLado(g.yo), ini = listaInicial(g.datos[g.yo], partidoDe(g).side[g.yo]); Object.assign(Sd, { id, g, el, ini, A: pila(ini.m), T: pila(ini.s), M: pila(g.datos[g.yo].m), S: pila(g.datos[g.yo].s), plan: sideContra(ini, g.datos[el]), abrio: Date.now() }); dialogo(bloque('side', 'sd', 'div'), 'entera'); sdPinta();
+}
+const sdLista = () => ({ m: enTexto(Sd.M), s: enTexto(Sd.S) }), sdIgual = l => { const t = m => [...pila(m)].map(String).sort().join(); return t(l.m) === t(enTexto(Sd.M)); };
+B.side = () => {
+  const { g, el, ini } = Sd, suyo = esc(g.datos[el].n), P = partidoDe(g), todas = porCosto([...new Set([...Sd.A.keys(), ...Sd.T.keys(), ...Sd.M.keys(), ...Sd.S.keys()])].map(c => [1, c]));
+  const elige = g.gana ? g.gana === el ? 'Perdiste, así que elegís vos quién arranca.' : `Ganaste, así que elige ${suyo} quién arranca.` : `Fue empate: elige el que había arrancado, que ${g.sale === g.yo ? 'fuiste vos' : `fue ${suyo}`}.`;
+  const grilla = (l, a) => `<ul class="abre ch sd-g" data-l="${l}">${todas.map(([, c]) => `<li data-c="${c}"><button type="button" class="nb" data-a="sdMueve" data-l="${l}" data-c="${c}" aria-label="${esc(nombreCarta(c))}: ${a}">${naipe(carta(c), 'ab')}<b class="x"></b><em></em></button></li>`).join('')}</ul>`;
+  return `<header><h2>Revancha con side deck</h2><p>${esc(ini.n)} contra ${suyo}, partida ${P.n + 1}. ${esc(marcaPartido(g))} ${elige} Tocá una carta para pasarla de un lado al otro${TACTIL.matches ? '; si la mantenés apretada, se ve grande' : ''}.</p></header>
+  <div class="sd-2"><div><section class="sd-p">${sdConsejo()}</section><h3>Tu side <small data-sd="ns"></small></h3>${grilla('s', 'pasar una copia al mazo')}</div><div><h3>Tu mazo <small data-sd="nm"></small></h3>${grilla('m', 'pasar una copia al side')}<p class="gris">${mayus(suyo)} ${leerLista(g.datos[el].s).length ? 'también cambia las suyas: al terminar te cuento cuáles' : 'no tiene un side anotado, así que juega con la misma lista'}.</p></div></div>
+  <div class="hp-pie"><p data-sd="dice"></p><div class="botones">${btn('Cerrar', 'cerrar', '', 'fino')}${btn('Lista original', 'sdVuelve', '', 'fino')}${btn('Jugar la revancha', 'sdJugar', '', 'lleno')}</div></div>`;
+};
+/* lo que recomienda el agente de tu mazo contra ese rival o, si todavía no anotó nada que sirva, lo que sale de mirar las dos listas */
+function sdConsejo() {
+  const { plan: p, g, el, ini } = Sd, suyo = g.datos[el].n, de = mazo(ini.id)?.mio ? 'tu agente' : 'su agente', hay = p.entra.length || p.sale.length, inicia = g.gana === el && p.inicia ? `${p.t ? ' Y' : ''} ${/^ceder/i.test(p.inicia) ? `le daría la iniciativa a ${suyo}` : 'arrancaría con la iniciativa'}.` : '';
+  if (!Sd.T.size) return `<h3>${mazo(ini.id)?.mio ? 'Tu' : 'Esta'} lista no tiene side</h3><p class="gris">${mazo(ini.id)?.mio ? 'Cargalo en swudb y volvé a traer el mazo para poder cambiar cartas.' : 'No hay cartas para cambiar.'} La revancha se juega igual.</p>`;
+  const pie = [p.viejo ? `El plan de ${de} es para otra versión de la lista: nombra ${dichoFaltan(ini, p)}.` : p.nota ? `Lo que anotó ${de}: «${p.nota}»` : p.faltan?.length ? `También nombra ${dichoFaltan(ini, p)}.` : '', p.extra?.length ? `No dice qué más sacar. Para no agrandar el mazo sumé ${copiasDe(p.extra)}.` : ''].filter(Boolean).join(' ');
+  return `<h3>${p.sitio === 'listas' ? hay ? 'Mirando las dos listas, probaría esto' : `Contra ${esc(suyo)} no cambiaría nada` : hay ? `Lo que recomienda ${de}` : `${mayus(de)} no cambiaría nada contra ${esc(suyo)}`}</h3>${hay ? `<p>${esc(mayus(dichoSide(p, true)))}.</p>` : ''}${p.t || inicia ? `<p class="gris">${esc(mayus(((p.t || '') + inicia).trim()))}</p>` : hay || p.sitio !== 'listas' ? '' : '<p class="gris">Nada de tu side le hace más daño que lo que ya lleva el mazo.</p>'}${pie ? `<p class="gris">${esc(pie)}</p>` : ''}${hay ? `<div class="botones">${btn('Hacer esos cambios', 'sdPlan', '', 'mini')}</div>` : ''}`;
+}
+/* pone los números al día sin volver a dibujar las cartas, para que no parpadeen */
+function sdPinta() {
+  const { M, S, A, T, ini } = Sd, n = m => [...m.values()].reduce((a, b) => a + b, 0), nm = n(M), ns = n(S), min = Math.min(minimoDe(ini.b), n(A)), tope = Math.max(MAX_SIDE, n(T)), x = entraYSale(ini, sdLista()), e = cuantas(x.entra), s = cuantas(x.sale), mal = nm < min ? `Al mazo le falta${min - nm > 1 ? `n ${min - nm} cartas` : ' 1 carta'}: lleva ${min} como mínimo.` : ns > tope ? `Al side le sobra${ns - tope > 1 ? `n ${ns - tope} cartas` : ' 1 carta'}: lleva ${tope} como mucho.` : '';
+  for (const li of $$('.sd-g li', dlg)) { const l = li.parentNode.dataset.l, c = li.dataset.c, k = (l === 'm' ? M : S).get(c) || 0, mas = k - ((l === 'm' ? A : T).get(c) || 0); li.hidden = !k; $('.x', li).textContent = `×${k}`; li.className = mas > 0 ? 'mas' : ''; $('em', li).textContent = mas > 0 ? `+${mas}` : ''; }
+  const pone = (k, t) => { const y = $(`[data-sd=${k}]`, dlg); if (y) y.textContent = t; }; pone('nm', nm); pone('ns', ns); pone('dice', mal || (e || s ? `${e ? `Entra${e > 1 ? 'n' : ''} ${e}` : ''}${e && s ? ' y ' : ''}${s ? `${e ? 'sale' : 'Sale'}${s > 1 ? 'n' : ''} ${s}` : ''}. Quedan ${nm} en el mazo y ${ns} en el side.` : `Sin cambios: ${nm} en el mazo y ${ns} en el side.`)); $('[data-sd=dice]', dlg)?.classList.toggle('t-rojo', !!mal);
+  const b = (a, no) => { const y = $(`[data-a=${a}]`, dlg); if (y) y.disabled = no; }; b('sdJugar', !!mal); b('sdVuelve', !e && !s); b('sdPlan', sdIgual(aplicarSide(ini, Sd.plan)));
+}
+const sdPone = z => { Object.assign(Sd, { M: pila(z.m), S: pila(z.s) }); sdPinta(); };
+/* en el celular, una carta apretada un rato se ve grande; un toque corto la cambia de lado */
+let sdReloj = 0; document.addEventListener('pointerdown', e => { const b = e.target.closest?.('.sd-g [data-a]'); clearTimeout(sdReloj); Sd.larga = false; if (b && e.pointerType !== 'mouse') sdReloj = setTimeout(() => { Sd.larga = true; verGrande(b.dataset.c, '', true); }, 450); });
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => clearTimeout(sdReloj))); document.addEventListener('contextmenu', e => { if (e.target.closest?.('.sd-g')) e.preventDefault(); });
+
 function resultado({ id, g, aprendio }) {
   const yo = g.yo, r = yo ? otroLado(yo) : '', gano = yo && g.gana === yo, m = movidas(aprendio?.[r || g.gana]), quien = mazo(g.datos[r || g.gana || 'a'].id)?.n || g.datos[r || 'a'].n;
-  return `<div class="mm-fin ${yo ? gano ? 'bien' : 'mal' : 'nada'}"><h2>${yo ? gano ? 'Ganaste' : g.gana ? 'Perdiste' : 'Quedó en empate' : g.gana ? `Ganó ${esc(g.datos[g.gana].n)}` : 'Empate'}</h2><p>${esc(comoTermino(g))}</p>
+  return `<div class="mm-fin ${yo ? gano ? 'bien' : 'mal' : 'nada'}"><h2>${yo ? gano ? 'Ganaste' : g.gana ? 'Perdiste' : 'Quedó en empate' : g.gana ? `Ganó ${esc(g.datos[g.gana].n)}` : 'Empate'}</h2><p>${esc(comoTermino(g))}${yo ? ` <b>${esc(marcaPartido(g))}</b>` : ''}</p>${yo && partidoDe(g).n > 1 ? `<p><b>Lo que había cambiado ${esc(quien)}:</b> ${esc(dichoSide(partidoDe(g).side[r]))}. ${esc(texto(partidoDe(g).side[r]?.t, 600))}</p>` : ''}
   ${g.repaso?.length ? `<p><b>Donde más se te escapó, según la IA:</b></p><ul>${g.repaso.slice(0, 3).map(x => `<li>Mano ${x.m}: elegiste ${esc(minus(infinitivo(x.hizo)))}. Yo hubiera elegido ${esc(minus(infinitivo(x.mejor)))}.</li>`).join('')}</ul>` : ''}
   <p class="gris">${esc(quien)} ya aprendió de esta partida${m.sube.length ? `: ahora valora más a ${esc(unirY(m.sube.map(nombreCarta)))}` : ''}${m.baja.length ? `${m.sube.length ? ' y' : ': ahora valora'} menos a ${esc(unirY(m.baja.map(nombreCarta)))}` : ''}. Queda guardada para que su agente la estudie en su próxima vuelta. Si viste algo para corregirle, tocá esa jugada y contáselo a Dooku. <a href="#como">Así aprende el Dojo</a>.</p>
-  <div class="botones">${irA('Ver la repetición', `repeticion/${id}`, 'lleno')}${btn(yo ? 'Jugar otra' : 'Mirar otra', 'djOtra')}${irA('Volver al Dojo', 'dojo', 'fino')}</div></div>`;
+  <div class="botones">${yo ? btn('Revancha con side deck', 'djRevancha', `data-id="${esc(id)}"`, 'lleno') : ''}${irA('Ver la repetición', `repeticion/${id}`, yo ? '' : 'lleno')}${btn(yo ? 'Jugar otra de cero' : 'Mirar otra', 'djOtra')}${irA('Volver al Dojo', 'dojo', 'fino')}</div></div>`;
 }
 
 /* ---------- series: muchas partidas rápidas entre dos mazos ---------- */
@@ -74,6 +119,9 @@ Object.assign(ACC, {
   djEste: d => { DJ[d.l] = d.id; DJ.hecha = null; cerrar(); pintar('djJuego'); }, djSeguir: () => { const g = guardada(); if (g) abrirMesa(g); }, djDescartar: () => { localStorage.removeItem(GUARDADA); Object.assign(Mesa, { datos: null, e: null }); ir(true); },
   djEmpezar: () => { if (guardada() && !U.pisar) { U.pisar = true; return globo('Tenés una partida a medias. Si tocás de nuevo, la descarto y arranco esta.'); } U.pisar = false; abrirMesa({ datos: { semilla: idNuevo(), a: delMazo(DJ.a), b: delMazo(DJ.b) }, juega: { a: 'vos', b: 'ia' }, nivel: DJ.nivel }); },
   djMirar: () => abrirMesa({ datos: { semilla: idNuevo(), a: delMazo(DJ.a), b: delMazo(DJ.b) }, juega: { a: 'ia', b: 'ia' }, nivel: 'normal' }), djOtra: () => { const { datos, juega, nivel } = Mesa; abrirMesa({ datos: { semilla: idNuevo(), a: delMazo(datos.a.id), b: delMazo(datos.b.id) }, juega, nivel }); },
-  djSerie: d => serie(+d.n), djFrenar: () => DJ.corre?.frenar()
+  djSerie: d => serie(+d.n), djFrenar: () => DJ.corre?.frenar(), djRevancha: d => abrirSide(d.id),
+  sdMueve: d => { if (Sd.larga) { Sd.larga = false; return; } const [de, a] = d.l === 'm' ? [Sd.M, Sd.S] : [Sd.S, Sd.M], n = de.get(d.c) || 0; if (!n) return; de.set(d.c, n - 1); a.set(d.c, (a.get(d.c) || 0) + 1); $('#lupa')?.remove(); sdPinta(); },
+  sdPlan: () => sdPone(aplicarSide(Sd.ini, Sd.plan)), sdVuelve: () => sdPone(Sd.ini),
+  sdJugar: () => { const { id, g, el } = Sd, datos = revancha(id, g, sdLista()); if (guardada() && !U.pisar) { U.pisar = true; $('[data-sd=dice]', dlg).textContent = 'Tenés otra partida a medias. Si tocás de nuevo, la descarto y arranco esta.'; return; } U.pisar = false; cerrar(); abrirMesa({ datos, juega: { [g.yo]: 'vos', [el]: 'ia' }, nivel: g.nivel }); }
 });
 alTema('juego practica hoja', 'djJuego', 'djSabe', 'djUltimas');
