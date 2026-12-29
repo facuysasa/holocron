@@ -1,8 +1,8 @@
 /* Guarda la app en el equipo para que abra sin internet. Los dibujos de las cartas y tus datos no pasan por acá. */
-const CAJA = 'holocron-18';  // el mismo número que VERSION en js/app.js
+const CAJA = 'holocron-19';  // el mismo número que VERSION en js/app.js
 const APP = ['./', 'estilo.css', 'manifest.webmanifest', 'iconos/holocron.svg', 'iconos/holocron-192.png',
   ...['saira-600', 'saira-700', 'barlow-500', 'barlow-600', 'barlow-700'].map(f => `fuentes/${f}.woff2`),
-  ...['inicio', 'cartas-base', 'rasgos', 'meta', 'partidas', 'nucleo', 'memoria', 'cartas', 'word', 'swudb', 'cuentas', 'equipo', 'replay', 'aprender', 'mazo', 'cruce', 'gustos', 'vistas', 'hyper', 'vueltas', 'agentes', 'hojas', 'dojo', 'mesa', 'practica', 'batallas', 'chat', 'charla', 'como', 'qr', 'conexion', 'app'].map(f => `js/${f}.js`), ...['obrero', 'arbitro', 'ia'].map(f => `dojo/${f}.mjs`)];
+  ...['inicio', 'cartas-base', 'rasgos', 'meta', 'partidas', 'nucleo', 'memoria', 'cartas', 'word', 'swudb', 'cuentas', 'equipo', 'replay', 'aprender', 'mazo', 'cruce', 'gustos', 'vistas', 'hyper', 'vueltas', 'agentes', 'hojas', 'dojo', 'mesa', 'practica', 'batallas', 'chat', 'charla', 'evolucion', 'como', 'qr', 'conexion', 'app'].map(f => `js/${f}.js`), ...['obrero', 'arbitro', 'ia'].map(f => `dojo/${f}.mjs`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAJA).then(c => c.addAll(APP.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('holocron-') && k !== CAJA).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
