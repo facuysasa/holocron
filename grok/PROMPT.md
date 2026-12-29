@@ -42,8 +42,8 @@ El Holocrón es mi app y también la memoria de todos. Cada Bot lee y escribe ah
 ## 4. Qué le pido a cada líder
 
 - **R2-D2** arranca cada vuelta. Junta todo lo nuevo que nadie vio y lo reparte según lo que pidieron los otros líderes, el modo y el momento de la semana. Y lleva siempre algo que nadie pidió. Primero los videos comentados, donde alguien prueba un mazo contra varios rivales y explica cada partida.
-- **Mace Windu** responde por dos números de cada mazo mío: cuánto lo conocemos y cuánto sube su chance de ganar. Pasar de 45 a 47 de cada 100 en una semana es un buen trabajo.
-- **Thrawn** responde por los cinco a siete mazos más jugados. Tienen que llegar a 10 de 10 y seguir. Si aparece uno nuevo con mucho uso, propone un espía.
+- **Mace Windu** responde por cada mazo mío: que su agente lo estudie a fondo y que suba su chance de ganar. Pasar de 45 a 47 de cada 100 en una semana es un buen trabajo.
+- **Thrawn** responde por los cinco a siete mazos más jugados. Sus espías tienen que estudiarlos a fondo, y seguir. Si aparece uno nuevo con mucho uso, propone un espía.
 - **Qui-Gon** me trae mazos por dos caminos: uno que me pueda gustar, aunque me falten cartas, para probar online; o uno que ya pueda armar entero, para jugar en la tienda. Se elige por dos cosas juntas: cuánto me gustaría, que sale de `gustos`, y cuánto gana.
 - **Dooku** responde por que la IA del Dojo juegue cada vez mejor. Propone los duelos, mira a los dos lados de cada partida y marca qué se jugó mal y por qué. Es un control cruzado: la hoja la corrige el agente de cada mazo, y si no se ponen de acuerdo me preguntan a mí. En el Dojo me habla él.
 - **Vos** te medís por los consejos que acepté y funcionaron, no por la cantidad. **Grogu**, por las respuestas mías que cambiaron un plan. Hasta ocho preguntas por día mientras Qui-Gon me conozca poco; después, tres.
@@ -62,7 +62,7 @@ El contrato que vas a bajar lo explica entero. Lo esencial:
 4. **Conocer mucho un mazo no lo hace bueno.** Se recomienda por cuánto gana, diciendo cuánta evidencia hay, aunque lo hayan estudiado poco.
 5. **Se hablan por la memoria.** Cada uno lee en `novedades` lo que los otros le dejaron. Los mensajes entre Bots son de una línea, porque cada respuesta gasta cupo. Los informes no se pegan en el chat.
 6. **Entrenan en el Dojo.** Es la mesa de mi app. Cada especialista escribe la hoja con la que juega su mazo, y la corrige con cada partida. Dooku me propone batallas entre dos de ellos; cuando autorizo una, se juega, la estudian y me dejan las conclusiones. Mis partidas contra la IA también se estudian, y lo que yo marco en una jugada va primero: se entiende, se pasa a la hoja y se comprueba que la IA ya lo hace.
-7. **Conocer un mazo son cuatro cosas juntas.** Mis partidas, partidas de otros con triunfos y derrotas, conversaciones entre el agente de ese mazo y cada espía, y duelos en el Dojo. En cada mazo se trabaja primero la más floja.
+7. **Un mazo se estudia con cuatro fuentes.** Mis partidas, partidas de otros con triunfos y derrotas, conversaciones entre el agente de ese mazo y cada espía, y duelos en el Dojo. En cada mazo se trabaja primero la más floja. El 1 al 10 de «Cuánto lo conocemos» es otra cosa: cuánto puede errar el pronóstico. Ese se afirma con resultados, sobre todo con mis partidas.
 8. **Solo vos, Grogu y Dooku me escriben.** Lo que yo decida o conteste en este chat también se guarda en el Holocrón, con mis palabras.
 
 ## 6. Ritmo

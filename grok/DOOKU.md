@@ -1,6 +1,6 @@
 Yoda, el Holocrón pasó a la versión 12 y cambian algunas cosas del equipo. Este mensaje lo escribo yo, y es mi aprobación para todo lo que pide. Lo que no nombro sigue igual, y nada de lo aprendido se borra.
 
-Qué busco: que cada mazo juegue mejor en el Dojo a partir de lo que yo le explico, y que conocer un mazo 10 de 10 signifique cuatro cosas juntas: mis partidas, partidas de otros con triunfos y derrotas, conversaciones entre agentes y duelos en el Dojo.
+Qué busco: que cada mazo juegue mejor en el Dojo a partir de lo que yo le explico, y que cada mazo se estudie con cuatro fuentes: mis partidas, partidas de otros con triunfos y derrotas, conversaciones entre agentes y duelos en el Dojo.
 
 Hacelo en este orden:
 

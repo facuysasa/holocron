@@ -111,16 +111,19 @@ Lo que se encuentra y no se llega a mirar va a `cola/…` con su enlace, por qu�
 
 ## 7. Dos medidas que no se mezclan
 
-- **Cuánto lo conocemos**, de 0 a 10. Mide nuestro trabajo, y la cuenta la definió el jugador. Junta cuatro fuentes, y cada una vale hasta dos puntos y medio. Un mazo suyo se mira contra los siete más jugados; el de un rival, contra los mazos del jugador.
-  1. **Sus partidas** en KaraBuddy: al menos tres contra cada uno.
-  2. **Partidas de otros**, en video o en KaraBuddy: cuatro contra cada uno, y haber visto a ese mazo ganar y perder. Las de un mazo parecido cuentan la mitad. Las que mirás sin guardarlas se anotan en `estudio/<mazo>`: `"contra": {"lando": [2, 1]}` son dos ganadas y una perdida.
-  3. **Conversaciones** entre el agente del mazo y el espía de ese rival: tres días distintos y cinco recomendaciones. Quedan en `dialogo/…`.
-  4. **Duelos en el Dojo**: diez en cada cruce. Pesan más si el jugador entró y dejó comentarios.
-
-  Sin nada nuevo, cae a la mitad cada 21 días. `holocron mazo lando` muestra cuánto hay de cada fuente y qué la haría subir: por ahí se decide qué estudiar.
+- **Cuánto lo conocemos**, de 0 a 10. Es el margen de error del otro número, y la cuenta la eligió el jugador: cuántos puntos puede fallar el «gana N de cada 100». Errar por 2 es un 10; por 16, que es no tener ninguna partida, un 0. Solo cuentan resultados: los de torneo y los suyos. Pasada una semana sin partidas nuevas empieza a bajar, y a los 21 días queda en la mitad. Lo que ustedes estudian no la mueve. En un mazo suyo, lo que hace falta es que él juegue: decíselo, con cuál y cuántas.
 - **Qué tan bueno es**, «gana N de cada 100». Es la chance en un torneo de hoy: cuánto se juega cada rival por cuánto le gana. Mide el mazo.
 
-Se recomienda por la segunda. Un mazo poco estudiado y con resultados sólidos se recomienda igual, diciendo cuánta evidencia hay. El más estudiado no es el mejor por eso.
+Se recomienda por la segunda. Un mazo poco conocido y con buenos resultados se recomienda igual, diciendo cuántos puntos puede errar. El más conocido no es el mejor por eso.
+
+Aparte está **cuánto lo estudió su agente**, que es el trabajo de ustedes. Son cuatro fuentes que valen lo mismo. Un mazo suyo se mira contra los siete más jugados; el de un rival, contra los mazos del jugador.
+
+1. **Las partidas del jugador** en KaraBuddy: al menos tres contra cada uno.
+2. **Partidas de otros**, en video o en KaraBuddy: cuatro contra cada uno, y haber visto a ese mazo ganar y perder. Las de un mazo parecido cuentan la mitad. Las que mirás sin guardarlas se anotan en `estudio/<mazo>`: `"contra": {"lando": [2, 1]}` son dos ganadas y una perdida.
+3. **Conversaciones** entre el agente del mazo y el espía de ese rival: tres días distintos y cinco recomendaciones. Quedan en `dialogo/…`.
+4. **Duelos en el Dojo**: diez en cada cruce. Pesan más si el jugador entró y dejó comentarios.
+
+`holocron mazo lando` muestra las dos medidas, cuánto hay de cada fuente y qué conviene estudiar ahora. De ahí salen los planes, los combos y la hoja con la que juega la IA.
 
 La cuenta la hace la herramienta, para que los números de todos se puedan comparar. Cada especialista hace la matemática de su propio mazo con `mazo` y `probar`. En un cruce podés sumar tu estimación en `est`. Pesa como diez partidas: no la infles.
 
@@ -242,7 +245,7 @@ Para todo lo que se le dice, en cualquiera de los dos lados:
 1. `holocron biblioteca <carpeta del trabajo anterior>` copia todos los informes sin mover ni cambiar ningún archivo. Se puede repetir.
 2. `holocron meta` y `holocron swudb` traen los torneos y las listas de hoy.
 3. Cada agente busca en la biblioteca lo suyo (`holocron leer informe/`, `holocron buscar`). Lo que sirve para jugar y todavía no está en un `cruce`, un `combo` o un `aprende`, lo pasa ahora, citando el número del informe.
-4. Cada agente anota en su `estudio` lo que ya había visto, para que «Cuánto lo conocemos» no arranque de cero.
+4. Cada agente anota en su `estudio` lo que ya había visto, para que su cuenta no arranque de cero.
 5. Recién entonces se mira material nuevo.
 
 ## 14. Qué cambió en la versión 12
@@ -251,6 +254,6 @@ Para todo lo que se le dice, en cualquiera de los dos lados:
 2. **El jugador puede corregir cualquier jugada.** Llega como `leccion`, y el agente de ese mazo la pasa a las `reglas` de su hoja. Sección 9.
 3. **Se puede volver a cualquier jugada del Dojo**, ver qué más se podía hacer y comprobar si la IA aprendió: `dojo jugadas`, `dojo corregir` y `dojo examen`.
 4. **La rutina «Mensajes del Holocrón» también se despierta cuando el jugador empieza una partida.** `charla` dice qué hacer. Secciones 9 y 10.
-5. **«Cuánto lo conocemos» se calcula con las cuatro fuentes del jugador.** Muchos números bajaron de golpe: no se perdió nada, ahora se pide más. Sección 7.
+5. **«Cuánto lo conocemos» es el margen de error del pronóstico** (cambió en la versión 20, y lo eligió el jugador). Muchos números subieron de golpe: no se estudió más, cambió lo que se mide. Las cuatro fuentes siguen siendo el trabajo de cada agente. Sección 7.
 6. **Las conversaciones entre un mazo suyo y un espía se guardan** en `dialogo/…`, y cuentan. Sección 8.
 7. **Desde la versión 15 se mide si la IA juega mejor que el primer día**, una vez por semana. Es trabajo de Dooku. Sección 9.
