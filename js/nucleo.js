@@ -11,7 +11,7 @@ const recorta = (x, n) => { const t = texto(x, 4000).trim(); return t.length <= 
 const nro = (x, si = 0) => { const n = typeof x === 'string' ? parseFloat(x.replace(',', '.')) : +x; return Number.isFinite(n) ? n : si; };
 const entre = (a, x, b) => Math.max(a, Math.min(b, x));
 const num = (x, d = 1) => (+x).toFixed(d).replace('.', ',');
-const signo = (x, d = 1) => (x > 0 ? '+' : x < 0 ? '−' : '') + num(Math.abs(x), d);
+const signo = (x, d = 1) => { const r = +Math.abs(x).toFixed(d); return (r ? x > 0 ? '+' : '−' : '') + num(r, d); };
 const cien = p => Math.round(p * 100);
 const pct = p => cien(p) + '\u00a0%';
 const cant = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;

@@ -259,8 +259,8 @@ const hojasQueBajan = () => { const [f, d] = avances()[0] || []; return d ? list
 /* ---------- qué batalla conviene ---------- */
 /* Enseña más la que junta tres cosas: los dos agentes conocen a fondo su mazo, del cruce entre ellos se sabe poco o todavía no le encontramos la vuelta, y ese rival se juega mucho. */
 const A_FONDO = 5;
-/* cuánto se conoce un mazo sin contar los duelos, sobre 10: si contaran, el Dojo solo elegiría a los que ya pelearon */
-const sinDuelos = id => { const c = conoce(id); return c ? (c.p.propias + c.p.terceros + c.p.charlas) / .3 * c.fresco : 0; };
+/* cuánto estudió su agente sin contar los duelos, sobre 10: si contaran, el Dojo solo elegiría a los que ya pelearon */
+const sinDuelos = id => { const c = conoce(id); return c ? (c.p.propias + c.p.terceros + c.p.charlas) / .3 * c.vivo : 0; };
 function delCruce(a, b, partidasA = partidasDe(a)) {
   const d = doc(`cruce/${a}/${b}`), x = objeto(d) ? d : {}, n = partidasA.filter(([g, s]) => quienEs(g[otroLado(s)]).id === b).length, pub = cruceDe(a, b)?.pub || [0, 0], t = pub[0] + pub[1], plan = lista_(x.ganar).length > 0;
   const hechas = batallas().filter(([k, y]) => y.a === a && y.b === b && ['piensa', 'lista'].includes(enQueVa(k))).length;
@@ -281,9 +281,9 @@ function mejoresBatallas(cuantas = 5) {
   /* de cada mazo, primero la suya mejor: así no salen cinco del mismo */
   const veces = {}; return l.sort((x, y) => y.v - x.v).map(z => { const k = z.a, n = veces[k] = (veces[k] || 0) + 1; return { ...z, v: z.v / Math.sqrt(n) }; }).sort((x, y) => y.v - x.v).slice(0, cuantas).map(z => ({ ...z, por: porQueBatalla(z), busca: queBusca(z) }));
 }
-const porQueBatalla = ({ a, b, de, p, ca, cb, s, afondo }) => {
+const porQueBatalla = ({ a, b, de, p, s, afondo }) => {
   const poco = [s.n ? `entre ellos vimos ${s.n === 1 ? 'una sola partida' : `${s.n} partidas`}` : 'entre ellos no vimos ninguna partida', s.plan ? '' : 'todavía no hay un plan escrito'].filter(Boolean), N = mazo(a).n, R = mazo(b).n;
-  const na = conoce(a).nota, nb = conoce(b).nota; return `${de === 'quigon' ? `${N} es un mazo que te puede gustar. ` : ''}${afondo ? `A los dos los conocemos bien: ${N} ${num(na)} de 10 y ${R} ${num(nb)}.` : `Conocemos a ${N} ${num(na)} de 10 y a ${R} ${num(nb)}.`} ${p < .47 ? `Pero todavía no le encontramos la vuelta: le gana ${cien(p)} de cada 100${s.plan ? '' : ', y no hay un plan escrito'}.` : s.sabe < .5 ? `Pero ${unirY(poco)}.` : `El plan está escrito, y falta verlo probado en una mesa.`} ${R} es ${num(meta().uso[b] || 0)} de cada 100 rivales.`;
+  return `${de === 'quigon' ? `${N} es un mazo que te puede gustar. ` : ''}${afondo ? `Los agentes de ${N} y de ${R} ya estudiaron a fondo su mazo.` : `A los agentes de ${N} y de ${R} todavía les falta estudiar su mazo, y una batalla les sirve a los dos.`} ${p < .47 ? `${afondo ? 'Pero todavía' : 'Todavía'} no le encontramos la vuelta: le gana ${cien(p)} de cada 100${s.plan ? '' : ', y no hay un plan escrito'}.` : s.sabe < .5 ? `${afondo ? `Pero ${unirY(poco)}` : mayus(unirY(poco))}.` : `El plan está escrito, y falta verlo probado en una mesa.`} ${R} es ${num(meta().uso[b] || 0)} de cada 100 rivales.`;
 };
 /* la pregunta que la batalla tiene que contestar */
 const queBusca = ({ a, b, p }) => { const F = ficha(b), n = nombreCorto(mazo(b).l), h = F && F.n >= 4 ? Math.round(F.lider) : 0; return h > 1 && h < 9 ? `Cómo llegar a la mano ${h}, que es cuando despliega a ${n}, ${p < .47 ? 'sin quedar atrás' : 'con la partida de tu lado'}` : p < .47 ? `Cómo se le gana a ${mazo(b).n}` : `Si el plan contra ${mazo(b).n} funciona jugada por jugada`; };

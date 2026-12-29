@@ -18,27 +18,29 @@ function tuyas(id, lista) {
   const m = mazo(id); if (!m?.mio) return ''; const t = enTusManos(id), b = bueno(id), r = b.cruces.reduce((o, c) => (o.g += c.mia.g, o.p += c.mia.p, o), { g: 0, p: 0 }), n = r.g + r.p, pub = b.cruces.reduce((o, c) => (o.g += c.pub[0], o.p += c.pub[1], o), { g: 0, p: 0 }), dif = distinto(r, pub);
   return n ? `<p class="tuyas"><b>En tus manos</b> ganaste ${r.g} de ${n}${!lista && t && t.n < n ? `, contando ${n - t.n} que no están grabadas` : ''}.${dif ? ` En torneos ganan ${cien(pub.g / (pub.g + pub.p))} de cada 100: ${r.g / n > pub.g / (pub.g + pub.p) ? 'a vos te va mejor. Falta ver si se sostiene contra los mazos más jugados' : 'a vos te cuesta más. Puede ser la versión, jugar a una sola partida o cómo se juega'}.` : ''}</p>` : '<p class="tuyas"><b>En tus manos</b> todavía no hay partidas.</p>';
 }
-/* de dónde sale: cuatro fuentes, y cada una suma hasta dos puntos y medio. Una línea por fuente, para que entre sin bajar */
-const EN_CORTO = { propias: 'Tus partidas', terceros: 'De otros', charlas: 'Charlas', duelos: 'Duelos' };
-const cuatro = c => `<ul class="cuatro">${Object.entries(APORTAN).map(([f, n]) => `<li title="${n}"><span>${EN_CORTO[f]}</span><i class="barra"><u style="width:${cien(c.p[f])}%"></u></i><b>${num(2.5 * c.p[f])}</b></li>`).join('')}</ul>`;
-function medConoce(id, corto) {
-  const c = conoce(id); if (!c) return ''; const F = Object.keys(APORTAN), flojo = F.reduce((a, f) => c.p[f] < c.p[a] ? f : a), x = corto ? null : leFalta(id, 1)[0];
-  return `<div class="med sab"><h3>Cuánto lo conocemos</h3><p class="mnum"><b>${diez(c.nota)}</b> de 10${pips(c.nota, 'oro')}</p>${corto ? '' : cuatro(c)}<p class="gris">${c.base < .05 ? 'Todavía nadie lo estudió.' : corto ? `Lo más flojo: ${minus(APORTAN[flojo])}.` : `${x ? `Lo que más suma ahora: ${esc(minus(x.t.replace(`${mazo(id).n} contra`, 'contra').replace(/^([^,:]*): /, '$1, ')))}.` : 'Está completo.'}${c.dias > 1 ? ` Lo último se estudió hace ${c.dias} días.` : ''}`}</p></div>`;
+/* cuánto puede errar el pronóstico: con más partidas, de torneo o tuyas, el número se vuelve más firme y la nota sube */
+function medConoce(id) {
+  const c = conoce(id); if (!c) return ''; const b = bueno(id);
+  return `<div class="med sab"><h3>Cuánto lo conocemos</h3><p class="mnum"><b>${diez(c.nota)}</b> de 10${pips(c.nota, 'oro')}</p><p>${c.hay ? `El «gana ${cien(b.ev)} de cada 100» puede errar por <b>${num(c.margen)} puntos</b>, para arriba o para abajo.` : 'Todavía no hay ninguna partida de este mazo.'}</p><p class="gris">${mazo(id).mio ? conMas(id, 100) - c.base < .5 ? `Ya es firme: con 100 partidas tuyas más pasaría apenas a ${diez(conMas(id, 100))}. Lo que más lo mueve son los torneos.` : `Con 20 partidas tuyas más pasa a ${diez(conMas(id, 20))}, y con 100, a ${diez(conMas(id, 100))}.` : 'Sube con cada torneo que se publica.'}${c.base > .3 && c.fresco < .995 ? ` Hoy cuenta menos: la última partida nueva es de hace ${c.dias} días.` : ''}</p></div>`;
 }
-const medidas = (id, corto, lista) => `<div class="meds">${medBueno(id, corto, lista)}${medConoce(id, corto)}</div>`;
-/* qué pide cada fuente: en un mazo tuyo y en un rival */
-const PIDE = {
-  propias: ['Enfrentar tres veces a cada uno de los más jugados, en KaraBuddy.', 'Haberlo enfrentado tres veces, con el mazo que sea.'],
-  terceros: ['Verlo ganar y perder en manos de otros, en YouTube o KaraBuddy, sobre todo contra los más jugados.', 'Verlo ganar y perder, sobre todo contra tus mazos o contra parecidos.'],
-  charlas: ['Que su agente hable con el espía de cada rival, varios días, y que de ahí salgan recomendaciones.', 'Que el espía hable con el agente de cada mazo tuyo, varios días, y que de ahí salgan recomendaciones.'],
-  duelos: ['Diez duelos contra cada uno. Con tres comentarios tuyos, valen casi el doble.', 'Diez duelos contra cada mazo tuyo. Con tres comentarios tuyos, valen casi el doble.']
+const medidas = (id, corto, lista) => `<div class="meds">${medBueno(id, corto, lista)}${medConoce(id)}</div>`;
+/* de dónde sale la duda: qué parte del margen pone cada rival. Lo que más pesa es lo que más te cruzás y menos se vio */
+function dudaPorRival(id) {
+  const b = bueno(id), mio = !!mazo(id).mio, v = b.cruces.reduce((s, x) => s + x.duda, 0) || 1, l = [...b.cruces].sort((x, y) => y.duda - x.duda), N = 6, M = l[0].duda, cola = l.slice(N).reduce((s, x) => s + x.duda, 0) / v;
+  return `<div class="scroll"><table class="cruces fu dud"><thead><tr><th>Contra</th><th>De torneo</th>${mio ? '<th>Tuyas</th>' : ''}<th>Parte de la duda</th></tr></thead><tbody>${l.slice(0, N).map(x => `<tr><th>${x.j === 'resto' ? `Otros mazos<small>Son ${cien(x.w)} de cada 100 rivales</small>` : `<a href="#${mio ? `cruce/${id}` : 'rival'}/${x.j}">${esc(mazo(x.j).n)}</a>`}</th><td>${x.pub[0] + x.pub[1]}</td>${mio ? `<td>${x.mia.g + x.mia.p}</td>` : ''}<td><span><i class="barra"><u style="width:${(x.duda / M * 100).toFixed(0)}%"></u></i><b>${cien(x.duda / v)}%</b></span></td></tr>`).join('')}</tbody></table></div>${cola > .005 ? `<p class="gris">Los otros ${l.length - N} rivales ponen el ${cien(cola)}% entre todos.</p>` : ''}`;
+}
+const comoSeArma = id => {
+  const c = conoce(id), mio = !!mazo(id).mio;
+  return `<p>El 10 es errar por ${FIRME} puntos como mucho. El 0 es errar por ${SIN_DATOS}, que es no tener ninguna partida. ${mio ? 'Cuentan las de torneo y las tuyas. Una tuya pesa la mitad, porque en los torneos cada cruce es al mejor de tres.' : 'Cuentan las de los torneos que se publican.'}</p>${mio && conMas(id, 100) - c.base >= .5 ? `<h3>Si jugás más con él, contra lo que salga</h3><ul class="sube">${[20, 50, 100].map(n => `<li><b>${diez(conMas(id, n))}</b><span>con ${n} partidas más</span></li>`).join('')}</ul>` : ''}${c.hay ? `<h3>De dónde sale la duda</h3>${dudaPorRival(id)}` : ''}<p class="gris">Si pasa una semana sin partidas nuevas, la nota empieza a bajar, y a las tres semanas queda en la mitad: el meta cambia. No dice si el mazo es bueno: para eso está la otra medida.</p>`;
 };
+/* con qué lo estudió su agente. No mueve la nota: de acá salen los planes, los combos y cómo juega la IA en el Dojo */
 /* fila por fila, qué hay contra cada uno */
 function tablaFuentes(id, c) {
   const de = (x, n) => x >= n ? num(x, x % 1 ? 1 : 0) : `${num(x, x % 1 ? 1 : 0)} de ${n}`, celda = (v, t, s = '') => `<td class="${v > .99 ? 't-bien' : v > .02 ? 't-par' : 'igual'}">${t}${s ? `<small>${s}</small>` : ''}</td>`, mio = !!mazo(id).mio;
   return `<div class="scroll"><table class="cruces fu"><thead><tr><th>Contra</th>${['Tuyas', 'De otros', 'Charlas', 'Duelos'].map(t => `<th>${t}</th>`).join('')}</tr></thead><tbody>${c.pares.map(y => `<tr><th><a href="#cruce/${mio ? `${id}/${y.con}` : `${y.con}/${id}`}">${esc(mazo(y.con).n)}</a></th>${celda(y.v.propias, de(y.propias, LLENA.propias))}${celda(y.v.terceros, de(y.otras, LLENA.terceros), y.otras ? y.g >= 1 && y.p >= 1 ? 'ganó y perdió' : y.g >= 1 ? 'falta verlo perder' : y.p >= 1 ? 'falta verlo ganar' : 'falta verlo ganar y perder' : '')}${celda(y.v.charlas, `${y.dias} de ${LLENA.dias} días`, y.consejos ? cant(y.consejos, 'consejo', 'consejos') : '')}${celda(y.v.duelos, de(y.duelos, LLENA.duelos), y.comentarios ? cant(y.comentarios, 'comentario tuyo', 'comentarios tuyos') : '')}</tr>`).join('')}</tbody></table></div>`;
 }
-const comoSeArma = id => { const c = conoce(id), k = mazo(id).mio ? 0 : 1; return `<p>Se junta de cuatro lugares, y cada uno suma hasta dos puntos y medio.</p><ul class="partes">${Object.entries(APORTAN).map(([f, n]) => { const x = leFalta(id, 1, [f])[0]; return `<li><span>${n}</span><i class="barra"><u style="width:${cien(c.p[f])}%"></u></i><b>${num(2.5 * c.p[f])} de 2,5</b><small>${PIDE[f][k]}${x ? ` Lo que más suma ahora: ${esc(minus(x.t))}.` : ' Está completo.'}</small></li>`; }).join('')}</ul><h3>Contra ${k ? 'cada mazo tuyo' : 'los más jugados'}</h3>${tablaFuentes(id, c)}<p class="gris">${c.fresco < .995 && c.base > .3 ? `Sumaría ${num(c.base)}, pero lo último que se estudió tiene ${cant(c.dias, 'día', 'días')}: la nota cae a la mitad cada ${MITAD} días sin nada nuevo.` : `La nota cae a la mitad cada ${MITAD} días sin nada nuevo, porque el meta cambia.`} No dice si el mazo es bueno: para eso está la otra medida.</p>`; };
+const masFlojo = c => Object.keys(APORTAN).reduce((a, f) => c.p[f] < c.p[a] ? f : a);
+const loQueEstudio = id => { const c = conoce(id); return `<p class="gris">Con esto arma los planes y los combos, y juega en el Dojo. No cambia la nota de «Cuánto lo conocemos».</p><ul class="partes">${Object.entries(APORTAN).map(([f, n]) => { const x = leFalta(id, 1, [f])[0]; return `<li><span>${n}</span><i class="barra"><u style="width:${cien(c.p[f])}%"></u></i><b>${cien(c.p[f])} de 100</b><small>${x ? `Lo que más falta: ${esc(minus(x.t.replace(`${mazo(id).n} contra`, 'contra').replace(/^([^,:]*): /, '$1, ')))}.` : 'Está completo.'}</small></li>`; }).join('')}</ul><h3>Contra ${mazo(id).mio ? 'los más jugados' : 'cada mazo tuyo'}</h3>${tablaFuentes(id, c)}`; };
 
 /* los cruces de un mazo, del que más te cruzás al que menos */
 const conocidos = b => b.cruces.filter(c => c.j !== 'resto' && !c.espejo);
@@ -60,7 +62,7 @@ const grillaRivales = id => { const b = bueno(id); return `<div class="rivs">${c
 function windu(id) {
   const s = semana(id); if (!s || s.serie.length < 2 && s.dias < 1) return `<p class="gris">Hoy se guardó la primera medida. Desde mañana vas a ver cuánto sube o baja tu chance, y cuánto de eso es mérito de Windu.</p>`;
   const f = (x, d = 1) => `<b class="${x > .05 ? 'mas' : x < -.05 ? 'men' : ''}">${signo(x, d)}</b>`;
-  return `<ul class="wnd"><li>${f(s.ev)}<span>puntos en la chance de ganar, desde ${cuando(s.desde)}</span></li><li>${f(s.porMazo)}<span>por mejoras del mazo y de cómo se juega. Es lo que se le mide a Windu</span></li><li>${f(s.porMeta)}<span>porque cambiaron los rivales que se juegan</span></li><li>${f(s.conoce)}<span>en cuánto lo conocemos, con ${cant(Math.max(0, s.partidas), 'partida nueva', 'partidas nuevas')}</span></li></ul>${lineaSemana(s)}`;
+  return `<ul class="wnd"><li>${f(s.ev)}<span>puntos en la chance de ganar, desde ${cuando(s.desde)}</span></li><li>${f(s.porMazo)}<span>por mejoras del mazo y de cómo se juega. Es lo que se le mide a Windu</span></li><li>${f(s.porMeta)}<span>porque cambiaron los rivales que se juegan</span></li>${s.conoce == null ? '' : `<li>${f(s.conoce)}<span>en cuánto lo conocemos</span></li>`}</ul>${lineaSemana(s)}`;
 }
 function lineaSemana(s) {
   const l = s.serie.slice(-30); if (l.length < 3) return ''; const v = l.map(([, x]) => nro(x.ev)), a = Math.min(...v) - 1, b = Math.max(...v) + 1, X = i => 8 + i / (l.length - 1) * 284, Y = y => 74 - (y - a) / (b - a) * 60;
@@ -105,8 +107,8 @@ VISTAS.mazos = () => `${heroe({ foto: 'h-duelo', jefe: 'windu', color: 'verde', 
 /* ---------- la página de un mazo ---------- */
 /* las dos medidas en chico, siempre a la vista. Tocás una y se abre de dónde sale */
 const dosMedidas = (id, corta) => {
-  const b = bueno(id), c = conoce(id), nada = b.evidencia === 'nada', F = Object.keys(APORTAN), flojo = F.reduce((a, f) => c.p[f] < c.p[a] ? f : a);
-  return `<div class="dm"><a class="${nada ? 'nada' : tono(b.ev)}" href="#mazo/${id}/rivales"><span>Qué tan bueno es</span><b>${nada ? '?' : cien(b.ev)}<small>${nada ? 'todavía no se sabe' : 'de cada 100'}</small></b>${nada ? '' : riel(b)}<em>${corta && b.publicas + b.propias ? `Con ${cant(b.publicas + b.propias, 'partida', 'partidas')}` : b.publicas + b.propias ? `${unirY([b.publicas && cant(b.publicas, 'partida pública', 'públicas'), b.propias && cant(b.propias, 'tuya', 'tuyas')].filter(Boolean))}${nada ? '' : `. Entre ${cien(b.desde)} y ${cien(b.hasta)}`}` : 'Sin partidas todavía'}</em></a><a class="oro" href="#mazo/${id}/estudio"><span>Cuánto lo conocemos</span><b>${diez(c.nota)}<small>de 10</small></b>${pips(c.nota, 'oro')}<em>${c.base < .05 ? 'Todavía nadie lo estudió' : `Lo más flojo: ${minus(EN_CORTO[flojo])}`}</em></a></div>`;
+  const b = bueno(id), c = conoce(id), nada = b.evidencia === 'nada';
+  return `<div class="dm"><a class="${nada ? 'nada' : tono(b.ev)}" href="#mazo/${id}/rivales"><span>Qué tan bueno es</span><b>${nada ? '?' : cien(b.ev)}<small>${nada ? 'todavía no se sabe' : 'de cada 100'}</small></b>${nada ? '' : riel(b)}<em>${corta && b.publicas + b.propias ? `Con ${cant(b.publicas + b.propias, 'partida', 'partidas')}` : b.publicas + b.propias ? `${unirY([b.publicas && cant(b.publicas, 'partida pública', 'públicas'), b.propias && cant(b.propias, 'tuya', 'tuyas')].filter(Boolean))}${nada ? '' : `. Entre ${cien(b.desde)} y ${cien(b.hasta)}`}` : 'Sin partidas todavía'}</em></a><a class="oro" href="#mazo/${id}/estudio"><span>Cuánto lo conocemos</span><b>${diez(c.nota)}<small>de 10</small></b>${pips(c.nota, 'oro')}<em>${c.hay ? `Puede errar por ${puntosDe(c)}` : 'Sin partidas todavía'}</em></a></div>`;
 };
 B.mazoCabeza = id => { const m = mazo(id), L = carta(m.l), base = m.b && carta(m.b); return `<div class="mz-t">${cara(id, 'xl')}<div><h1>${esc(m.n)}</h1><p class="gris">${L?.sub ? `<i>${esc(L.sub)}. </i>` : ''}${esc([base && `Base ${base.n}`, m.v && `Versión ${m.v}`].filter(Boolean).join('. '))}</p><p class="links">${m.m ? btn(ic('cartas') + 'Ver las cartas', 'verMazo', `data-id="${id}"`, 'mini fino') : ''}${m.swudb ? enlace(m.swudb, 'swudb') : btn(ic('enlace') + 'Vincular mi lista de swudb', 'vincular', `data-id="${id}"`, 'mini lleno')}</p></div></div>${dosMedidas(id)}`; };
 /* si tu Grok Bot había estimado otra chance, se explica de dónde sale cada número */
@@ -116,6 +118,7 @@ function porqueDistinto(id) {
 }
 B.mazoBueno = id => { const b = bueno(id), nada = b.evidencia === 'nada', e = basadoEn(b); return `<p>${nada ? `Todavía no hay con qué saber qué tan bueno es: casi no hay partidas de este mazo${e ? `, solo ${e}` : ''}.` : `Gana <b>${cien(b.ev)} de cada 100</b>, con ${EVIDENCIA[b.evidencia]}: el número real está entre ${cien(b.desde)} y ${cien(b.hasta)}. Se basa en ${e}.`}</p>${tuyas(id)}${porqueDistinto(id)}`; };
 B.mazoSabe = id => `${medConoce(id)}${plegable('Cómo se arma esta cuenta', comoSeArma(id))}`;
+B.mazoFuentes = id => `<h2>Qué estudió su agente</h2>${loQueEstudio(id)}`;
 B.mazoRivales = id => `<div class="p-cab"><h2>Elegí un rival</h2><span class="gris">Cuántas ganás de cada 100. Primero, los que más te cruzás</span></div>${grillaRivales(id)}`;
 B.mazoWindu = id => `<div class="p-cab"><h2>Esta semana</h2><span class="gris">así se mide a Mace Windu</span></div>${windu(id)}`;
 B.mazoTrabajo = id => `<h2>Dónde conviene trabajar</h2>${trabajar(id)}`;
@@ -127,15 +130,17 @@ const cambios = x => { const f = (l, c, s) => leerLista(l).map(([n, k]) => `<but
 B.mazoPartidas = id => { const r = docs('resultado').filter(([, x]) => objeto(x) && x.mazo === id), g = partidasDe(id), l = [...r.map(([k, x]) => ({ k: 'resultado/' + k, f: x.f, n: x.t || mazo(x.rival)?.n || x.rival, g: nro(x.g), p: nro(x.p), e: x.torneo, r: x.rival, id: x.partida })), ...g.map(([y, s]) => ({ f: y.f, n: quienEs(y[otroLado(s)]).n, g: y.gana === s ? 1 : 0, p: y.gana === s ? 0 : 1, e: jugue(y, id) ? `Tuya, ${cant(y.r.length, 'mano', 'manos')}` : 'Pública de KaraBuddy, no es tuya', id: y.id, h: y.h, ajena: !jugue(y, id) }))].filter(x => !x.ajena || U.ajenas).sort((a, b) => String(b.h || b.f).localeCompare(String(a.h || a.f))), aj = g.filter(([y]) => !jugue(y, id)).length;
   return `<div class="p-cab"><h2>Partidas</h2><div class="botones">${btn(ic('subir') + 'Traer de KaraBuddy', 'traer', `data-id="${id}"`, 'mini lleno')}${btn('Anotar un resultado', 'anotar', `data-id="${id}"`, 'mini')}</div></div>${aj ? `<label class="tilde"><input type="checkbox" data-i="ajenas" ${U.ajenas ? 'checked' : ''}> Sumar ${cant(aj, 'partida pública', 'partidas públicas')} de este mismo mazo</label>` : ''}${l.length ? `<ul class="resus">${l.slice(0, U.todasPart ? 200 : 8).map(x => `<li class="${x.ajena ? 'ajena' : ''}"><b class="${x.g > x.p ? 'mas' : x.g < x.p ? 'men' : ''}">${x.g} a ${x.p}</b><span>${esc(texto(x.n, 80))}<small>${[x.f ? corta(x.f) : '', texto(x.e, 80)].filter(Boolean).map(esc).join(', ')}</small></span>${x.id && partida(x.id) ? irA(ic('ojo') + 'Mano por mano', 'partida/' + x.id, 'mini fino') : x.k ? btn('Borrar', 'borrarRes', `data-k="${esc(x.k)}"`, 'mini fino') : ''}</li>`).join('')}</ul>${l.length > 8 ? btn(U.todasPart ? 'Ver menos' : `Ver las ${l.length}`, 'todasPart', '', 'mini fino') : ''}` : '<p class="gris">Todavía no hay partidas. Pegá el enlace de una de KaraBuddy o anotá un resultado: enseguida cambia la cuenta.</p>'}`; };
 /* lo que se lee de cada panel cuando está cerrado */
+const NINGUNO = 'Todavía ninguno';
 Object.assign(RESUMEN, {
   mazoTrabajo: id => bueno(id).evidencia === 'nada' ? 'Todavía no se sabe' : esc(unirY(dondeTrabajar(id).slice(0, 3).map(c => mazo(c.j).n))) || 'Ya le ganás la mitad o más a todos',
   mazoTorneo: id => bueno(id).evidencia === 'nada' ? 'Falta evidencia para calcularlo' : `Top 8 en ${cien(top8(ronda(bueno(id).ev), U.torneo))} de cada 100, entre ${U.torneo} jugadores`,
   mazoHistoria: id => { const h = lista_(mazo(id).hist); return h.length ? `${cant(h.length, 'versión', 'versiones')}, la última del ${corta(h[0].f)}` : 'Todavía sin cambios guardados'; },
-  mazoCombos: id => { const n = combosDe(id).length; return n ? cant(n, 'anotado', 'anotados') : 'Todavía ninguno'; },
+  mazoCombos: id => { const n = combosDe(id).length; return n ? cant(n, 'anotado', 'anotados') : NINGUNO; },
   mazoRaras: id => { const n = sinExplicar(id).length; return n ? `${cant(n, 'jugada', 'jugadas')} fuera de lo normal que nadie explicó` : 'Ninguna por ahora'; },
   mazoNumeros: id => { const m = mazo(id), z = numeros(leerLista(m.m), m); return z ? `Costo medio ${num(z.costo, 2)}, y ${z.uno} unidades para la mano 1` : 'Falta tu lista'; },
+  mazoFuentes: id => `Lo que más le falta: ${minus(APORTAN[masFlojo(conoce(id))])}`,
   mazoWindu: id => { const s = semana(id); return s && (s.serie.length > 1 || s.dias > 0) ? `${signo(s.ev)} puntos en la chance de ganar, desde ${cuando(s.desde)}` : 'Desde mañana se ve cuánto cambia'; },
-  mazoConsejos: id => { const de = ([, c]) => (c.senal?.t === 'mazo' ? c.senal.mazo : c.mazo) === id, a = aceptados().filter(de).length, n = consejos().filter(x => de(x) && !decision(x[0]).v).length; return [n ? `${n} para que decidas` : '', a ? cant(a, 'aceptado', 'aceptados') : ''].filter(Boolean).join(', ') || 'Todavía ninguno'; },
+  mazoConsejos: id => { const de = ([, c]) => (c.senal?.t === 'mazo' ? c.senal.mazo : c.mazo) === id, a = aceptados().filter(de).length, n = consejos().filter(x => de(x) && !decision(x[0]).v).length; return [n ? `${n} para que decidas` : '', a ? cant(a, 'aceptado', 'aceptados') : ''].filter(Boolean).join(', ') || NINGUNO; },
   mazoManos: id => { const e = enTusManos(id); return e ? `Ganaste ${e.g} de ${e.n} grabadas: ritmo, duración y daño por mano` : 'Todavía no hay partidas grabadas'; }
 });
 /* una parte por vez: cómo viene, contra quién, con qué cartas, cuánto se estudió y las partidas */
@@ -145,11 +150,12 @@ VISTAS.mazo = ([id, parte]) => {
     ['evolucion', 'Evolución', () => b('mazoEvo', 'oro')],
     ['rivales', 'Rivales', () => b('mazoRivales', 'rojo') + b('mazoBueno', 'verde fina') + `<div class="dos">${p('mazoTrabajo', 'verde', 'Dónde conviene trabajar')}${p('mazoTorneo', 'oro', 'En un torneo')}</div>`],
     ['cartas', 'Cartas', () => p('mazoCombos', 'verde', 'Combos', true) + p('mazoRaras', 'oro', 'Jugadas para explicar') + p('mazoHistoria', 'gris', 'Versiones de la lista') + p('mazoNumeros', 'azul', 'La matemática')],
-    ['estudio', 'Estudio', () => b('mazoSabe', 'oro') + p('mazoConsejos', 'oro', 'Consejos en prueba', true) + p('mazoWindu', 'verde', 'Esta semana')],
+    ['estudio', 'Estudio', () => b('mazoSabe', 'oro') + p('mazoFuentes', 'azul', 'Qué estudió su agente') + p('mazoConsejos', 'oro', 'Consejos en prueba', RESUMEN.mazoConsejos(id) !== NINGUNO) + p('mazoWindu', 'verde', 'Esta semana')],
     ['partidas', 'Partidas', () => p('mazoManos', 'azul', 'Lo que muestran tus partidas') + b('mazoPartidas', 'azul')]
   ], parte)}`;
 };
 alTema('mio mazo cruce resultado partida estudio meta medida foto ajuste', 'mazos', 'mazoCabeza', 'mazoBueno', 'mazoSabe', 'mazoRivales', 'mazoWindu', 'mazoTrabajo', 'mazoTorneo', 'mazoHistoria', 'mazoPartidas', 'mazoManos');
+alTema('mio mazo cruce resultado partida estudio dialogo practica juego leccion', 'mazoFuentes');
 
 /* ---------- el mazo abierto, con todas sus cartas ---------- */
 const GRUPO = [['U', 'Unidades'], ['E', 'Eventos'], ['G', 'Mejoras']];

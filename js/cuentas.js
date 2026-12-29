@@ -67,9 +67,9 @@ function bueno(id) {
   const m = mazo(id); if (!m) return null; const M = meta(), fila = M.larga[m.publico] || M.larga[`${m.l}|${m.c}`], m1 = m.mio ? mias(id) : {}; let G = 0, N = 0;
   const cr = M.col.map((j, i) => { const pub = fila?.[i] || [0, 0, 0], mia = m1[j] || { g: 0, p: 0 }, g = pub[0] + VALE * mia.g, n = pub[0] + pub[1] + VALE * (mia.g + mia.p); G += g; N += n; const c = m.mio ? doc(`cruce/${id}/${j}`) : null, e = objeto(c) && c.est != null ? entre(.02, nro(c.est) > 1 ? nro(c.est) / 100 : nro(c.est), .98) : null; return { j, w: M.peso[j], pub, mia, g, n, est: e, espejo: j === m.publico }; });
   const r = (G + 5) / (N + 10); let ev = 0, v = 0;
-  for (const c of cr) { const pe = c.est == null ? 0 : ESTIMA_PESA; c.p = c.espejo ? .5 : (c.g + FRENO * r + pe * (c.est ?? 0)) / (c.n + FRENO + pe); c.firme = c.n + pe / 2; ev += c.w * c.p; v += c.w ** 2 * c.p * (1 - c.p) / (c.n + FRENO + pe); }
+  for (const c of cr) { const pe = c.est == null ? 0 : ESTIMA_PESA; c.p = c.espejo ? .5 : (c.g + FRENO * r + pe * (c.est ?? 0)) / (c.n + FRENO + pe); c.firme = c.n + pe / 2; c.apoyo = c.n + FRENO + pe; c.duda = c.w ** 2 * c.p * (1 - c.p) / c.apoyo; ev += c.w * c.p; v += c.duda; }
   const e = Math.sqrt(v), est = cr.filter(c => c.est != null).length;
-  return { id, ev, error: e, desde: Math.max(0, ev - 1.96 * e), hasta: Math.min(1, ev + 1.96 * e), cruces: cr, publicas: cr.reduce((s, c) => s + c.pub[0] + c.pub[1], 0), propias: cr.reduce((s, c) => s + c.mia.g + c.mia.p, 0), estimados: est, evidencia: N < 12 && !est ? 'nada' : e < .022 ? 'mucha' : e < .04 ? 'media' : 'poca' };
+  return { id, ev, error: e, margen: 196 * e, desde: Math.max(0, ev - 1.96 * e), hasta: Math.min(1, ev + 1.96 * e), cruces: cr, publicas: cr.reduce((s, c) => s + c.pub[0] + c.pub[1], 0), propias: cr.reduce((s, c) => s + c.mia.g + c.mia.p, 0), estimados: est, evidencia: N < 12 && !est ? 'nada' : e < .022 ? 'mucha' : e < .04 ? 'media' : 'poca' };
 }
 const cruceDe = (id, rival) => bueno(id)?.cruces.find(c => c.j === rival);
 /* el meta de tu zona: lo que se jugó en un torneo de acá. Sirve para elegir qué llevar y nunca se mezcla con el mundial */
@@ -86,13 +86,14 @@ function top8(p, jugadores) {
   return s;
 }
 
-/* ---------- cuánto lo conocemos ---------- */
+/* ---------- con qué estudia cada agente ---------- */
 /* Cuatro fuentes que valen lo mismo, miradas cruce por cruce: cada mazo tuyo contra los rivales más jugados, y cada rival contra tus mazos.
+   No hacen la nota de «Cuánto lo conocemos»: dicen qué le falta estudiar a cada agente, y de ahí salen los planes, los combos y cómo juega la IA en el Dojo.
    1. Tus partidas: haber enfrentado a ese mazo al menos tres veces.
    2. Partidas de otros, en KaraBuddy o en YouTube: haber visto ganar y perder a tu mazo, o a uno parecido, contra ese.
    3. Charlas: el agente de tu mazo habló con el espía de ese rival, en días distintos, y de ahí salieron recomendaciones.
    4. Duelos en el Dojo: pesan más si entraste y dejaste comentarios.
-   Sin nada nuevo, la nota cae a la mitad cada 21 días, porque el meta cambia. */
+   Sin nada nuevo, lo estudiado pierde la mitad cada 21 días, porque el meta cambia. */
 const APORTAN = { propias: 'Tus partidas', terceros: 'Partidas de otros', charlas: 'Charlas con los espías', duelos: 'Duelos en el Dojo' };
 const LLENA = { propias: 3, terceros: 4, resultados: 6, dias: 3, consejos: 5, duelos: 10, comentarios: 3 }, MITAD = 21, TEMAS = 7;
 /* de las partidas de otros, cuatro décimos salen de verlo ganar y perder contra cualquiera; el resto, de verlo contra los mazos que importan */
@@ -121,6 +122,15 @@ const VACIO = { propias: 0, otras: 0, g: 0, p: 0, dias: 0, consejos: 0, duelos: 
 const valen = x => ({ propias: hasta1(x.propias, LLENA.propias), terceros: .5 * hasta1(x.otras, LLENA.terceros) + .25 * hasta1(x.g, 1) + .25 * hasta1(x.p, 1), charlas: .5 * hasta1(x.dias, LLENA.dias) + .5 * hasta1(x.consejos, LLENA.consejos), duelos: .6 * hasta1(x.duelos, LLENA.duelos) + .4 * hasta1(x.comentarios, LLENA.comentarios) });
 /* contra quién se mide cada mazo: los tuyos, contra los más jugados; los rivales, contra los tuyos */
 const contrarios = id => { const m = mazo(id), l = m.mio ? masJugados(TEMAS).filter(k => k !== m.publico) : misMazos().filter(k => mazo(k).publico !== id); return l.length ? l : masJugados(TEMAS).filter(k => k !== id); };
+/* ---------- cuánto lo conocemos ---------- */
+/* El 1 al 10 es el margen de error, y lo eligió el jugador: cuántos puntos puede fallar el «gana N de cada 100».
+   Errar por 2 es un 10; por 16, que es no tener ninguna partida, un 0. Cuentan todas: las de torneo y las tuyas.
+   Pasada una semana sin partidas nuevas la nota empieza a bajar, y a los 21 días queda en la mitad, porque el meta cambia. */
+const FIRME = 2, SIN_DATOS = 16, CALMA = 7;
+const notaDe = m => entre(0, 10 * (SIN_DATOS - m) / (SIN_DATOS - FIRME), 10);
+/* a cuánto llegaría con n partidas tuyas más, contra lo que salga */
+const conMas = (id, n) => notaDe(196 * Math.sqrt(bueno(id).cruces.reduce((s, c) => s + c.duda * c.apoyo / (c.apoyo + VALE * n * c.w), 0)));
+const puntosDe = c => cant(Math.max(1, Math.round(c.margen)), 'punto', 'puntos');
 function conoce(id) {
   const m = mazo(id); if (!m) return null; const e = doc('estudio/' + id), x = objeto(e) ? e : {}, l = partidasDe(id), espia = !m.mio && misMazos().length > 0;
   const pares = contrarios(id).map(k => { const y = (espia ? paresDe(k)[id] : paresDe(id)[k]) || VACIO; return { con: k, ...y, v: valen(y) }; }), p = Object.fromEntries(Object.keys(APORTAN).map(f => [f, pares.length ? pares.reduce((s, y) => s + y.v[f], 0) / pares.length : 0]));
@@ -128,10 +138,12 @@ function conoce(id) {
   const ajenas = l.filter(([g]) => !g.yo && g.gana), otras = { g: nro(x.ganadas) + ajenas.filter(([g, s]) => g.gana === s).length, p: Math.max(0, nro(x.partidas) - nro(x.ganadas)) + ajenas.filter(([g, s]) => g.gana !== s).length }, suelto = .5 * hasta1(otras.g, LLENA.resultados) + .5 * hasta1(otras.p, LLENA.resultados);
   const veces = espia ? Math.max(pares.reduce((s, y) => s + y.propias, 0), l.filter(([g, s]) => g.yo && g.yo !== s).length) : null; p.terceros = SUELTAS * suelto + (1 - SUELTAS) * p.terceros; if (espia) p.propias = hasta1(veces, LLENA.propias);
   let gan = nro(x.ganadas), tot = nro(x.partidas), ult = [texto(x.ultima, 10), practicaDe(id).f ? elDia(practicaDe(id).f) : '', ...pares.map(y => y.ultima)].sort().at(-1); for (const [g, s] of l) { tot++; if (g.gana === s) gan++; if ((g.f || '') > ult) ult = g.f; }
-  const base = 2.5 * Object.values(p).reduce((s, v) => s + v, 0), dias = diasDesde(ult), fresco = ult ? .5 ** (dias / MITAD) : 0, vista = y => y.propias + y.otras >= 2;
-  return { id, nota: base * fresco, base, fresco, dias, p, pares, otras, suelto, veces, partidas: tot, ganadas: gan, informes: nro(x.informes), ultima: ult, faltan: pares.filter(y => !vista(y)).map(y => y.con), cubiertos: pares.filter(vista).length, deTantos: pares.length };
+  /* lo que estudió su agente, por un lado; lo firme que es el pronóstico, que es la nota, por el otro */
+  const vivo = ult ? .5 ** (diasDesde(ult) / MITAD) : 0, estudio = 2.5 * vivo * Object.values(p).reduce((s, v) => s + v, 0);
+  const b = bueno(id), base = notaDe(b.margen), nueva = [b.publicas ? texto(meta().hasta, 10) : '', ...b.cruces.map(c => c.mia.f || '')].sort().at(-1), dias = nueva ? diasDesde(nueva) : 0, fresco = nueva ? .5 ** (Math.max(0, dias - CALMA) / (MITAD - CALMA)) : 0;
+  return { id, nota: base * fresco, base, margen: b.margen, fresco, dias, ultima: nueva, hay: b.publicas + b.propias, estudio, vivo, visto: ult, p, pares, otras, suelto, veces, partidas: tot, ganadas: gan, informes: nro(x.informes) };
 }
-/* qué conviene conseguir para conocerlo mejor, de lo que más suma a lo que menos: { fuente, con, t, suma } */
+/* qué le conviene estudiar a su agente, de lo que más falta a lo que menos: { fuente, con, t, suma } */
 function leFalta(id, cuantas = 4, fuentes = Object.keys(APORTAN)) {
   const c = conoce(id); if (!c?.pares.length) return []; const mio = !!mazo(id).mio, n = k => mazo(k).n, van = (x, de) => x ? `van ${num(x, x % 1 ? 1 : 0)} de ${de}` : `todavía ninguna de ${de}`, N = c.pares.length, R = LLENA.resultados, l = [];
   if (fuentes.includes('terceros') && c.suelto < .999) l.push({ fuente: 'terceros', con: '', t: `Partidas de otros con ${n(id)}, contra cualquiera: ${Math.min(R, c.otras.g)} de ${R} ganadas y ${Math.min(R, c.otras.p)} de ${R} perdidas`, suma: 2.5 * SUELTAS * (1 - c.suelto), pesa: (1 - c.suelto) * 1.5 });
@@ -187,13 +199,14 @@ function ejemplo(id, rival, gana) {
 }
 
 /* ---------- semana a semana ---------- */
-/* una foto por día de cada mazo tuyo: con eso se mide a Windu */
-function medirHoy() { for (const id of misMazos()) { const k = `medida/${id}/${hoy()}`, b = bueno(id), c = conoce(id); if (!b) continue; const v = { ev: +(b.ev * 100).toFixed(2), conoce: +c.nota.toFixed(2), partidas: c.partidas, p: Object.fromEntries(b.cruces.map(x => [x.j, +(x.p * 100).toFixed(1)])), w: Object.fromEntries(b.cruces.map(x => [x.j, +(x.w * 100).toFixed(1)])) }, a = memoria.todo()[k]; if (!a || Math.abs(nro(a.ev) - v.ev) > .04 || Math.abs(nro(a.conoce) - v.conoce) > .04) poner(k, v); } }
+/* una foto por día de cada mazo tuyo: con eso se mide a Windu. «margen» es de donde sale la nota; «conoce» quedó con lo estudiado, como lo guardan las versiones de antes: así dos equipos con versiones distintas no se pisan */
+function medirHoy() { for (const id of misMazos()) { const k = `medida/${id}/${hoy()}`, b = bueno(id), c = conoce(id); if (!b) continue; const v = { ev: +(b.ev * 100).toFixed(2), conoce: +c.estudio.toFixed(2), margen: +c.margen.toFixed(2), partidas: c.partidas, p: Object.fromEntries(b.cruces.map(x => [x.j, +(x.p * 100).toFixed(1)])), w: Object.fromEntries(b.cruces.map(x => [x.j, +(x.w * 100).toFixed(1)])) }, a = memoria.todo()[k]; if (!a || Math.abs(nro(a.ev) - v.ev) > .04 || Math.abs(nro(a.conoce) - v.conoce) > .04 || Math.abs(nro(a.margen) - v.margen) > .04) poner(k, v); } }
 function semana(id) {
   const l = docs('medida/' + id).filter(([, v]) => objeto(v) && v.ev != null).sort((a, b) => a[0].localeCompare(b[0])); if (!l.length) return null;
   const b = bueno(id), c = conoce(id), tope = sumarDias(hoy(), -7), antes = [...l].reverse().find(([f]) => f <= tope) || l[0], v = antes[1], W = Object.fromEntries(b.cruces.map(x => [x.j, x]));
   let mazoSube = 0; if (objeto(v.p) && objeto(v.w)) for (const j in v.p) if (W[j]) mazoSube += nro(v.w[j]) / 100 * (W[j].p * 100 - nro(v.p[j]));
-  const total = b.ev * 100 - nro(v.ev); return { desde: antes[0], dias: diasDesde(antes[0]), ev: total, porMazo: mazoSube, porMeta: total - mazoSube, conoce: c.nota - nro(v.conoce), partidas: c.partidas - nro(v.partidas), serie: l };
+  /* las medidas de antes no guardaban el margen: se compara desde la primera que lo tiene */
+  const con = v.margen != null ? v : l.find(([, x]) => x.margen != null)?.[1], total = b.ev * 100 - nro(v.ev); return { desde: antes[0], dias: diasDesde(antes[0]), ev: total, porMazo: mazoSube, porMeta: total - mazoSube, conoce: con ? c.nota - notaDe(nro(con.margen)) : null, partidas: c.partidas - nro(v.partidas), serie: l };
 }
 
 /* ---------- qué podés bajar en cada mano ---------- */
