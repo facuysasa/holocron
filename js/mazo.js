@@ -9,10 +9,6 @@ function basadoEn(b, breve) {
   if (b.publicas) a.push(`${cant(b.publicas, 'partida pública', 'partidas públicas')} de torneo, ${cantG(g)}`); if (b.propias) a.push(`${cant(b.propias, 'tuya', 'tuyas')}, ${cantG(mg)}`); if (b.estimados) a.push(`lo que estiman tus especialistas en ${cant(b.estimados, 'rival', 'rivales')}`);
   return a.length ? unirY(a.length > 1 && /ganadas?$/.test(a[0]) ? a.map((x, i) => i < a.length - 1 ? x.replace(/, (\d+ ganadas?)$/, ' ($1)') : x.replace(/, (\d+ ganadas?)$/, ' ($1)')) : a) : '';
 }
-function medBueno(id, corto, lista) {
-  const b = bueno(id); if (!b) return ''; const nada = b.evidencia === 'nada', e = basadoEn(b, lista);
-  return `<div class="med bu"><h3>Qué tan bueno es</h3>${nada ? '<p class="mnum"><b>?</b> Todavía no hay con qué saberlo</p>' : `<p class="mnum">Gana <b>${cien(b.ev)}</b> de cada 100</p>${riel(b)}`}<p class="gris">${nada ? `Casi no hay partidas de este mazo${e ? `: ${e}` : ''}.` : `${mayus(EVIDENCIA[b.evidencia])}: el número real está entre ${cien(b.desde)} y ${cien(b.hasta)}.${corto ? '' : ` Se basa en ${e}.`}`}</p>${tuyas(id, lista)}</div>`;
-}
 /* tu propio resultado con el mazo, y si se aleja del de los torneos */
 function tuyas(id, lista) {
   const m = mazo(id); if (!m?.mio) return ''; const t = enTusManos(id), b = bueno(id), r = b.cruces.reduce((o, c) => (o.g += c.mia.g, o.p += c.mia.p, o), { g: 0, p: 0 }), n = r.g + r.p, pub = b.cruces.reduce((o, c) => (o.g += c.pub[0], o.p += c.pub[1], o), { g: 0, p: 0 }), dif = distinto(r, pub);
@@ -23,7 +19,6 @@ function medConoce(id) {
   const c = conoce(id); if (!c) return ''; const b = bueno(id);
   return `<div class="med sab"><h3>Cuánto lo conocemos</h3><p class="mnum"><b>${diez(c.nota)}</b> de 10${pips(c.nota, 'oro')}</p><p>${c.hay ? `El «gana ${cien(b.ev)} de cada 100» puede errar por <b>${num(c.margen)} puntos</b>, para arriba o para abajo.` : 'Todavía no hay ninguna partida de este mazo.'}</p><p class="gris">${mazo(id).mio ? conMas(id, 100) - c.base < .5 ? `Ya es firme: con 100 partidas tuyas más pasaría apenas a ${diez(conMas(id, 100))}. Lo que más lo mueve son los torneos.` : `Con 20 partidas tuyas más pasa a ${diez(conMas(id, 20))}, y con 100, a ${diez(conMas(id, 100))}.` : 'Sube con cada torneo que se publica.'}${c.base > .3 && c.fresco < .995 ? ` Hoy cuenta menos: la última partida nueva es de hace ${c.dias} días.` : ''}</p></div>`;
 }
-const medidas = (id, corto, lista) => `<div class="meds">${medBueno(id, corto, lista)}${medConoce(id)}</div>`;
 /* de dónde sale la duda: qué parte del margen pone cada rival. Lo que más pesa es lo que más te cruzás y menos se vio */
 function dudaPorRival(id) {
   const b = bueno(id), mio = !!mazo(id).mio, v = b.cruces.reduce((s, x) => s + x.duda, 0) || 1, l = [...b.cruces].sort((x, y) => y.duda - x.duda), N = 6, M = l[0].duda, cola = l.slice(N).reduce((s, x) => s + x.duda, 0) / v;
@@ -44,7 +39,7 @@ const loQueEstudio = id => { const c = conoce(id); return `<p class="gris">Con e
 
 /* los cruces de un mazo, del que más te cruzás al que menos */
 const conocidos = b => b.cruces.filter(c => c.j !== 'resto' && !c.espejo);
-const chip = (id, c) => `<a class="chr ${tono(c.p)}" href="#cruce/${id}/${c.j}">${cara(c.j, 's')}<span>${esc(mazo(c.j).n)}</span><b>${cien(c.p)}</b></a>`;
+const chip = (id, c) => `<a class="chr ${tono(c.p)}" href="#${mazo(id).mio ? 'cruce/' + id : 'rival'}/${c.j}">${cara(c.j, 's')}<span>${esc(mazo(c.j).n)}</span><b>${cien(c.p)}</b></a>`;
 /* un mazo recién agregado: cuánto falta para tener un número y qué combo ya mostró */
 function porSaber(id, b) {
   const f = Math.max(1, Math.ceil(12 - b.publicas - b.propias)), c = combosDe(id).slice(0, 2);
@@ -107,8 +102,8 @@ VISTAS.mazos = () => `${heroe({ foto: 'h-duelo', jefe: 'windu', color: 'verde', 
 /* ---------- la página de un mazo ---------- */
 /* las dos medidas en chico, siempre a la vista. Tocás una y se abre de dónde sale */
 const dosMedidas = (id, corta) => {
-  const b = bueno(id), c = conoce(id), nada = b.evidencia === 'nada';
-  return `<div class="dm"><a class="${nada ? 'nada' : tono(b.ev)}" href="#mazo/${id}/rivales"><span>Qué tan bueno es</span><b>${nada ? '?' : cien(b.ev)}<small>${nada ? 'todavía no se sabe' : 'de cada 100'}</small></b>${nada ? '' : riel(b)}<em>${corta && b.publicas + b.propias ? `Con ${cant(b.publicas + b.propias, 'partida', 'partidas')}` : b.publicas + b.propias ? `${unirY([b.publicas && cant(b.publicas, 'partida pública', 'públicas'), b.propias && cant(b.propias, 'tuya', 'tuyas')].filter(Boolean))}${nada ? '' : `. Entre ${cien(b.desde)} y ${cien(b.hasta)}`}` : 'Sin partidas todavía'}</em></a><a class="oro" href="#mazo/${id}/estudio"><span>Cuánto lo conocemos</span><b>${diez(c.nota)}<small>de 10</small></b>${pips(c.nota, 'oro')}<em>${c.hay ? `Puede errar por ${puntosDe(c)}` : 'Sin partidas todavía'}</em></a></div>`;
+  const b = bueno(id), c = conoce(id), nada = b.evidencia === 'nada', mio = mazo(id).mio;
+  return `<div class="dm"><a class="${nada ? 'nada' : tono(b.ev)}" href="#${mio ? `mazo/${id}/rivales` : 'rival/' + id}"><span>Qué tan bueno es</span><b>${nada ? '?' : cien(b.ev)}<small>${nada ? 'todavía no se sabe' : 'de cada 100'}</small></b>${nada ? '' : riel(b)}<em>${corta && b.publicas + b.propias ? `Con ${cant(b.publicas + b.propias, 'partida', 'partidas')}` : b.publicas + b.propias ? `${unirY([b.publicas && cant(b.publicas, 'partida pública', 'públicas'), b.propias && cant(b.propias, 'tuya', 'tuyas')].filter(Boolean))}${nada ? '' : `. Entre ${cien(b.desde)} y ${cien(b.hasta)}`}` : 'Sin partidas todavía'}</em></a><a class="oro" href="#${mio ? `mazo/${id}/estudio` : `rival/${id}/espia`}"><span>Cuánto lo conocemos</span><b>${diez(c.nota)}<small>de 10</small></b>${pips(c.nota, 'oro')}<em>${c.hay ? `Puede errar por ${puntosDe(c)}` : 'Sin partidas todavía'}</em></a></div>`;
 };
 B.mazoCabeza = id => { const m = mazo(id), L = carta(m.l), base = m.b && carta(m.b); return `<div class="mz-t">${cara(id, 'xl')}<div><h1>${esc(m.n)}</h1><p class="gris">${L?.sub ? `<i>${esc(L.sub)}. </i>` : ''}${esc([base && `Base ${base.n}`, m.v && `Versión ${m.v}`].filter(Boolean).join('. '))}</p><p class="links">${m.m ? btn(ic('cartas') + 'Ver las cartas', 'verMazo', `data-id="${id}"`, 'mini fino') : ''}${m.swudb ? enlace(m.swudb, 'swudb') : btn(ic('enlace') + 'Vincular mi lista de swudb', 'vincular', `data-id="${id}"`, 'mini lleno')}</p></div></div>${dosMedidas(id)}`; };
 /* si tu Grok Bot había estimado otra chance, se explica de dónde sale cada número */
@@ -118,7 +113,7 @@ function porqueDistinto(id) {
 }
 B.mazoBueno = id => { const b = bueno(id), nada = b.evidencia === 'nada', e = basadoEn(b); return `<p>${nada ? `Todavía no hay con qué saber qué tan bueno es: casi no hay partidas de este mazo${e ? `, solo ${e}` : ''}.` : `Gana <b>${cien(b.ev)} de cada 100</b>, con ${EVIDENCIA[b.evidencia]}: el número real está entre ${cien(b.desde)} y ${cien(b.hasta)}. Se basa en ${e}.`}</p>${tuyas(id)}${porqueDistinto(id)}`; };
 B.mazoSabe = id => `${medConoce(id)}${plegable('Cómo se arma esta cuenta', comoSeArma(id))}`;
-B.mazoFuentes = id => `<h2>Qué estudió su agente</h2>${loQueEstudio(id)}`;
+B.mazoFuentes = id => `<h2>Qué estudió su ${mazo(id).mio ? 'agente' : 'espía'}</h2>${loQueEstudio(id)}`;
 B.mazoRivales = id => `<div class="p-cab"><h2>Elegí un rival</h2><span class="gris">Cuántas ganás de cada 100. Primero, los que más te cruzás</span></div>${grillaRivales(id)}`;
 B.mazoWindu = id => `<div class="p-cab"><h2>Esta semana</h2><span class="gris">así se mide a Mace Windu</span></div>${windu(id)}`;
 B.mazoTrabajo = id => `<h2>Dónde conviene trabajar</h2>${trabajar(id)}`;

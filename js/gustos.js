@@ -40,18 +40,20 @@ function gente() {
 }
 
 /* ---------- lo que sabemos de vos ---------- */
+/* lo que marcaste vos. Hasta la versión 20, «Obi-Wan» se guardaba con un carácter de más y quedaba dos veces: vale el último toque */
+const tusVotos = t => { const x = doc('ajuste/gustos')?.[t], r = {}, de = k => k.includes('\u2060'); if (objeto(x)) for (const [k, v] of Object.entries(x).sort(([a], [b]) => de(a) - de(b))) r[k.replace(/\u2060/g, '')] = v; return r; };
 /* { estilo: { combo: { v: 1, de: 'vos' } }, dinamica: {…}, personaje: {…}, mazo: {…} } */
 function gustos() {
-  if (_gustos) return _gustos; const r = { estilo: {}, dinamica: {}, personaje: {}, mazo: {} }, mio = doc('ajuste/gustos');
+  if (_gustos) return _gustos; const r = { estilo: {}, dinamica: {}, personaje: {}, mazo: {} };
   for (const [, x] of docs('gusto').sort((a, b) => fecha(a[1]?.f) - fecha(b[1]?.f))) { if (!objeto(x) || x.v == null) continue; const q = r[x.t]; if (q && x.q) q[x.t === 'personaje' ? personaje(texto(x.q, 60)) : texto(x.q, 60)] = { v: entre(-1, Math.round(nro(x.v)), 2), de: x.dijo ? 'grok' : 'ahsoka', por: texto(x.dijo || x.por, 300) }; }
-  if (objeto(mio)) for (const t in r) if (objeto(mio[t])) for (const [k, v] of Object.entries(mio[t])) r[t][k] = { v: entre(-1, Math.round(nro(v)), 2), de: 'vos' };
+  for (const t in r) for (const [k, v] of Object.entries(tusVotos(t))) r[t][k] = { v: entre(-1, Math.round(nro(v)), 2), de: 'vos' };
   return _gustos = r;
 }
 const votoDe = (t, k) => gustos()[t]?.[k]?.v;
 const losQue = (t, f) => Object.entries(gustos()[t]).filter(([, x]) => f(x.v)).sort((a, b) => b[1].v - a[1].v).map(([k]) => k);
 const nombreGusto = (t, k) => ({ estilo: () => ESTILOS[k]?.[0], dinamica: () => DINAMICAS[k]?.[1], personaje: () => apodo(k), mazo: () => mazo(k)?.n }[t]?.() || k);
 /* anota tu respuesta. null la borra */
-function decirGusto(t, k, v) { const g = doc('ajuste/gustos'), b = objeto(g) ? g : {}, s = { ...(objeto(b[t]) ? b[t] : {}) }; v == null ? delete s[k] : s[k] = +v; poner('ajuste/gustos', { ...b, [t]: s, f: ahora() }); }
+function decirGusto(t, k, v) { const g = doc('ajuste/gustos'), b = objeto(g) ? g : {}, s = tusVotos(t); v == null ? delete s[k] : s[k] = +v; poner('ajuste/gustos', { ...b, [t]: s, f: ahora() }); }
 /* cuánto te conoce Qui-Gon, de 0 a 10: cuántas cosas distintas contestaste de cada clase */
 const TOPES = { estilo: [4, .2, 'estilos'], dinamica: [8, .25, 'dinámicas'], personaje: [12, .25, 'personajes'], mazo: [8, .3, 'mazos'] };
 function conocerte() {
@@ -151,14 +153,16 @@ function dibujar(l, sel) {
     <span class="q q1">${enCelu() ? 'Gana, no es tu estilo' : 'Gana, pero no es tu estilo'}</span><span class="q q2">Probalo ya</span><span class="q q3">Por ahora, no</span><span class="q q4">Para divertirte</span>
     ${p.map(o => `<button type="button" class="pt ${o.id === sel ? 'on' : ''} ${esMio(o.id) ? 'mio' : ''} ${o.a > W * .62 ? 'der' : ''} ${o.b > H * .8 ? 'aba' : ''}" style="left:${px(o.a)};bottom:${py(o.b)}" data-a="nuevoSel" data-id="${o.id}" aria-pressed="${o.id === sel}" aria-label="${esc(o.t)}: gana ${cien(o.o.b.ev)} de cada 100, te gustaría ${Math.round(o.o.g.v)} de 100">${cara(o.id, 's')}${/nada|poca/.test(o.o.b.evidencia) ? '<u>?</u>' : ''}<em><b>${esc(o.t)}</b>Gana ${cien(o.o.b.ev)}. Te gustaría ${Math.round(o.o.g.v)}</em></button>`).join('')}${rotular(orden, M).map(o => `<span class="pn ${o.k}" style="left:${px(o.x)};bottom:${py(o.y)}">${esc(o.t)}</span>`).join('')}</div><span class="eje-x">Cuánto te gustaría</span></div>`;
 }
-/* un mazo para probar, con sus dos medidas y por qué */
-function fichaNuevo(id) {
+/* un mazo para probar, con sus dos medidas y por qué. En la lista va breve: el porqué se abre */
+function fichaNuevo(id, breve) {
   const m = mazo(id), b = bueno(id), g = gustaria(id), mio = !!m.mio, o = objeto(doc('nuevo/' + id)) ? doc('nuevo/' + id) : {}, q = loQueTengo(m), d = mio ? '' : decision('nuevo-' + id).v, f = mio ? { videos: [] } : fuentesDe(id), v = f.videos[0];
+  const por = `${g?.por.length ? `<ul class="porq">${g.por.slice(0, 4).map(x => `<li class="${x.x < 0 ? 'men' : 'mas'}">${ic(x.x < 0 ? 'no' : 'si')}<span>${x.t}</span></li>`).join('')}</ul>` : g ? '<p class="gris">No toca nada de lo que contaste. Si lo jugarías igual, decímelo y aprendo.</p>' : ''}${o.por ? `<p>${legible(o.por, 500)}</p>` : ''}`;
+  const tenes = q ? `<p><b>Tenés ${q.hay} de ${q.son} cartas.</b>${q.no.length ? ` Te falta${q.no.length > 1 ? 'n' : ''} ${cant(q.no.reduce((s, [k]) => s + k, 0), 'copia', 'copias')}.` : ' Lo podés armar ya.'}</p>` : '', enlaces = f.lista || v ? `<p class="links">${f.lista ? enlace(f.lista[0], `Lista en ${f.lista[1]}`) : ''}${v ? enlace(v[0], 'Video: ' + texto(v[1], 160), 'video') : ''}</p>` : '', hecho = d ? `<p class="hecho">${ic(d === 'no' ? 'no' : 'si')} ${QUIERO[d]?.[1] || 'Sumado a tus mazos'}.</p>` : '';
+  const quiero = Object.entries(QUIERO).map(([k, [n]]) => btn(n, 'quiero', `data-id="${id}" data-v="${k}" aria-pressed="${d === k}"`, 'mini fino')).join('');
   return `<button type="button" class="nu-t" data-a="verMazo" data-id="${id}">${cara(id, 'l')}<span><b>${esc(m.n)}</b><small>${esc(carta(m.l)?.sub || '')}</small></span></button>
     <div class="dosn"><div><small>Gana</small><p><b>${cien(b.ev)}</b> de cada 100</p><small>${mayus(EVIDENCIA[b.evidencia])}: entre ${cien(b.desde)} y ${cien(b.hasta)}</small></div><div class="gu"><small>Te gustaría</small><p><b>${g ? Math.round(g.v) : '?'}</b> de 100</p><small>${g ? TIENTA(g.v) : 'Falta su lista'}</small></div></div>
-    ${g?.por.length ? `<ul class="porq">${g.por.slice(0, 4).map(x => `<li class="${x.x < 0 ? 'men' : 'mas'}">${ic(x.x < 0 ? 'no' : 'si')}<span>${x.t}</span></li>`).join('')}</ul>` : g ? '<p class="gris">No toca nada de lo que contaste. Si lo jugarías igual, decímelo y aprendo.</p>' : ''}${o.por ? `<p>${esc(texto(o.por, 500))}</p>` : ''}
-    ${q ? `<p><b>Tenés ${q.hay} de ${q.son} cartas.</b>${q.no.length ? ` Te falta${q.no.length > 1 ? 'n' : ''} ${cant(q.no.reduce((s, [k]) => s + k, 0), 'copia', 'copias')}.` : ' Lo podés armar ya.'}</p>` : ''}${f.lista || v ? `<p class="links">${f.lista ? enlace(f.lista[0], `Lista en ${f.lista[1]}`) : ''}${v ? enlace(v[0], 'Video: ' + texto(v[1], 160), 'video') : ''}</p>` : ''}${d ? `<p class="hecho">${ic(d === 'no' ? 'no' : 'si')} ${QUIERO[d]?.[1] || 'Sumado a tus mazos'}.</p>` : ''}
-    <div class="botones">${btn(ic('cartas') + 'Ver sus cartas', 'verMazo', `data-id="${id}"`, 'lleno mini')}${mio ? irA('Ver su página', 'mazo/' + id, 'mini') : btn('Sumarlo a mis mazos', 'sumarNuevo', `data-id="${id}"`, 'mini') + Object.entries(QUIERO).map(([k, [t]]) => btn(t, 'quiero', `data-id="${id}" data-v="${k}" aria-pressed="${d === k}"`, 'mini fino')).join('')}</div>`;
+    ${breve ? enlaces + hecho + plegable('Por qué te lo sugerimos', por + tenes + (d ? '' : `<div class="botones">${quiero}</div>`)) : por + tenes + enlaces + hecho}
+    <div class="botones">${btn(ic('cartas') + 'Ver sus cartas', 'verMazo', `data-id="${id}"`, 'lleno mini')}${mio ? irA('Ver su página', 'mazo/' + id, 'mini') : btn('Sumarlo a mis mazos', 'sumarNuevo', `data-id="${id}"`, 'mini') + (breve && !d ? '' : quiero)}</div>`;
 }
 /* en el celular entran las mejores doce; las demás, con «Ver todos» */
 B.grafico = () => {
@@ -168,8 +172,8 @@ B.grafico = () => {
 };
 const ORDEN_N = { para: ['Las dos cosas', (a, b) => b.para - a.para], gana: ['Lo que más gana', (a, b) => b.b.ev - a.b.ev], gusta: ['Lo que más te gustaría', (a, b) => b.g.v - a.g.v] };
 B.nuevos = () => {
-  const o = ORDEN_N[U.ordenN] ? U.ordenN : 'para', no = x => decision('nuevo-' + x.id).v === 'no', l = paraVos().sort((a, b) => no(a) - no(b) || ORDEN_N[o][1](a, b)), v = U.todosN ? l : l.slice(0, 6); if (!l.length) return '';
-  return `<div class="p-cab"><h2>Para probar</h2><div class="seg" role="group" aria-label="Orden">${Object.entries(ORDEN_N).map(([k, [t]]) => `<button type="button" data-a="ordenN" data-v="${k}" aria-pressed="${k === o}">${t}</button>`).join('')}</div></div><div class="nus">${v.map(x => `<article class="panel b-${mazo(x.id).c} nu ${no(x) ? 'apagado' : ''}">${fichaNuevo(x.id)}</article>`).join('')}</div>${l.length > 6 ? `<div class="botones">${btn(U.todosN ? 'Ver menos' : `Ver los ${l.length}`, 'todosN')}</div>` : ''}`;
+  const o = ORDEN_N[U.ordenN] ? U.ordenN : 'para', no = x => decision('nuevo-' + x.id).v === 'no', l = paraVos().sort((a, b) => no(a) - no(b) || ORDEN_N[o][1](a, b)), tope = enCelu() ? 4 : 6, v = U.todosN ? l : l.slice(0, tope); if (!l.length) return '';
+  return `<div class="p-cab"><h2>Para probar</h2><div class="seg" role="group" aria-label="Orden">${Object.entries(ORDEN_N).map(([k, [t]]) => `<button type="button" data-a="ordenN" data-v="${k}" aria-pressed="${k === o}">${t}</button>`).join('')}</div></div><div class="nus">${v.map(x => `<article class="panel b-${mazo(x.id).c} nu ${no(x) ? 'apagado' : ''}">${fichaNuevo(x.id, true)}</article>`).join('')}</div>${l.length > tope ? `<div class="botones">${btn(U.todosN ? 'Ver menos' : `Ver los ${l.length}`, 'todosN')}</div>` : ''}`;
 };
 
 /* ---------- las preguntas rápidas de Grogu ---------- */
@@ -195,19 +199,33 @@ const deDonde = (t, k) => { const x = gustos()[t]?.[k]; return !x || x.de === 'v
 const filaGusto = (t, k, que, img = '') => `<li>${img}<span class="fg"><b>${esc(mayus(nombreGusto(t, k)))}</b>${que ? `<small>${esc(que)}</small>` : ''}${deDonde(t, k)}</span>${votar(t, k)}</li>`;
 /* la cara de un personaje sale de su carta: el líder está acostado y la unidad, parada */
 const retrato = n => { const c = carta(gente().get(n)?.id); return REALES && c ? `<span class="cara carta s ${colorCarta(c)} ${c.t === 'L' ? '' : 'unidad'}"><svg viewBox="0 0 48 48" aria-hidden="true">${EMBLEMA.vos}</svg><i><img src="${dibujo(c)}" alt="" loading="lazy" decoding="async" data-real></i></span>` : `<span class="cara letra s gris" aria-hidden="true"><b>${esc(apodo(n).replace(/^el /, '').slice(0, 2))}</b></span>`; };
+/* primero lo que ya contestaste. El orden queda quieto mientras mirás la página, para que nada salte al tocarlo */
+const quietos = (t, l) => { const o = U.gOrden ||= {}, si = k => votoDe(t, k) != null; o[t] ||= [...l.filter(si), ...l.filter(k => !si(k))]; return [...o[t].filter(k => l.includes(k)), ...l.filter(k => !o[t].includes(k))]; };
+const listaG = (t, l, fila, art) => { const tope = enCelu() ? 8 : 16; return `<ul class="fgs par2">${(U.gTodos ? l : l.slice(0, tope)).map(fila).join('')}</ul>${l.length > tope ? btn(U.gTodos ? 'Ver menos' : `Ver ${art} ${l.length}`, 'gTodos', '', 'mini fino') : ''}`; };
 const porNombre = t => (a, b) => nombreGusto(t, a).localeCompare(nombreGusto(t, b), 'es');
 B.gEstilo = () => `<h2>Estilos</h2><ul class="fgs">${Object.entries(ESTILOS).map(([k, [, d]]) => filaGusto('estilo', k, d)).join('')}</ul>`;
-B.gDinamica = () => `<h2>Dinámicas</h2><ul class="fgs par2">${Object.entries(DINAMICAS).map(([k, [, , d]]) => filaGusto('dinamica', k, d)).join('')}</ul>`;
+B.gDinamica = () => `<h2>Dinámicas</h2>${listaG('dinamica', quietos('dinamica', Object.keys(DINAMICAS)), k => filaGusto('dinamica', k, DINAMICAS[k][2]), 'las')}`;
 B.gPersonaje = () => `<h2>Personajes</h2><input type="search" class="buscar" data-i="buscaG" value="${esc(U.buscaG || '')}" placeholder="Buscar: Grogu, Dooku, Tarkin" aria-label="Buscar un personaje"><div data-b="gPersonajeL">${B.gPersonajeL()}</div>`;
-B.gPersonajeL = () => { const q = llano(U.buscaG || ''), g = gente(), l = q ? [...g.keys()].filter(n => q.split(' ').every(p => llano(n + ' ' + apodo(n)).includes(p))).sort((a, b) => g.get(b).cartas - g.get(a).cartas).slice(0, 14) : [...new Set([...Object.keys(gustos().personaje), ...paraVos().map(x => x.g.p.lider)])].filter(n => n).sort(porNombre('personaje')); return l.length ? `<ul class="fgs">${l.map(n => filaGusto('personaje', n, q ? cant(g.get(n)?.cartas || 0, 'carta', 'cartas') : '', retrato(n))).join('')}</ul>` : '<p class="gris">No encontré a nadie con ese nombre.</p>'; };
-B.gMazo = () => `<h2>¿Cuáles jugarías?</h2><ul class="fgs">${[...new Set([...paraVos().map(x => x.id), ...Object.keys(gustos().mazo).filter(k => mazo(k)?.m && !esMio(k))])].sort(porNombre('mazo')).map(id => filaGusto('mazo', id, `${mayus(ESTILOS[perfil(id)?.es]?.[0] || '')}. Gana ${cien(bueno(id).ev)} de cada 100`, cara(id, 's'))).join('')}</ul>`;
-VISTAS.gustos = () => `<div class="miga"><a href="#nuevos">${ic('volver')}Mazos nuevos</a></div>${heroe({ foto: 'h-desierto', jefe: 'ahsoka', color: 'amarillo', t: 'Tus gustos', lema: 'Marcá lo que te divierte y lo que no. Con esto Qui-Gon calcula cuánto te gustaría cada mazo.', dice: 'Si te conozco bien, te encuentro el mazo antes de que lo busques.' })}<div class="dos"><div class="col">${bloque('duda', 'panel b-oro pregunta')}${bloque('gEstilo', 'panel b-amarillo')}${bloque('gPersonaje', 'panel b-amarillo')}</div><div class="col">${bloque('gustosCab', 'panel b-oro')}${bloque('gMazo', 'panel b-amarillo')}</div></div>${bloque('gDinamica', 'panel b-amarillo')}`;
-VISTAS.nuevos = () => `${heroe({ foto: 'h-desierto', jefe: 'quigon', color: 'amarillo', t: 'Mazos nuevos', lema: 'Más arriba, los que más ganan. Más a la derecha, los que más te van a gustar.', dice: 'Un mazo que gana y te aburre no lo vas a jugar. Buscá arriba, a la derecha.' })}${bloque('grafico', 'panel b-amarillo')}<div class="dos">${bloque('duda', 'panel b-oro pregunta')}${bloque('gustosRes', 'panel b-verde')}</div>${coleccion() ? '' : `<div class="aviso ancho">${cara('grievous', 's', 'amarillo')}<p><b>Todavía no sé qué cartas tenés</b><small>Con el archivo de tu colección de swudb te digo cuántas te faltan para cada mazo.</small></p>${irA('Subir mi colección', 'cartas', 'mini lleno')}</div>`}${bloque('nuevos', 'nuevos', 'div')}`;
+B.gPersonajeL = () => { const q = llano(U.buscaG || ''), g = gente(), l = q ? [...g.keys()].filter(n => q.split(' ').every(p => llano(n + ' ' + apodo(n)).includes(p))).sort((a, b) => g.get(b).cartas - g.get(a).cartas).slice(0, 14) : quietos('personaje', [...new Set([...Object.keys(gustos().personaje), ...paraVos().map(x => x.g.p.lider)])].filter(n => n).sort(porNombre('personaje'))); return l.length ? listaG('personaje', l, n => filaGusto('personaje', n, q ? cant(g.get(n)?.cartas || 0, 'carta', 'cartas') : '', retrato(n)), 'los') : '<p class="gris">No encontré a nadie con ese nombre.</p>'; };
+B.gMazo = () => `<h2>¿Cuáles jugarías?</h2>${listaG('mazo', quietos('mazo', [...new Set([...paraVos().map(x => x.id), ...Object.keys(gustos().mazo).filter(k => mazo(k)?.m && !esMio(k))])].sort(porNombre('mazo'))), id => filaGusto('mazo', id, `${mayus(ESTILOS[perfil(id)?.es]?.[0] || '')}. Gana ${cien(bueno(id).ev)} de cada 100`, cara(id, 's')), 'los')}`;
+VISTAS.gustos = ([parte] = []) => `<div class="miga"><a href="#nuevos">${ic('volver')}Mazos nuevos</a></div>${heroe({ foto: 'h-desierto', jefe: 'ahsoka', color: 'amarillo', t: 'Tus gustos', lema: 'Marcá lo que te divierte y lo que no. Con esto Qui-Gon calcula cuánto te gustaría cada mazo.', dice: 'Si te conozco bien, te encuentro el mazo antes de que lo busques.' })}${partes('gustos', [
+  ['preguntas', 'Preguntas', () => bloque('duda', 'panel b-oro pregunta') + bloque('gustosCab', 'panel b-oro')],
+  ['estilos', 'Estilos', () => bloque('gEstilo', 'panel b-amarillo')],
+  ['dinamicas', 'Dinámicas', () => bloque('gDinamica', 'panel b-amarillo')],
+  ['personajes', 'Personajes', () => bloque('gPersonaje', 'panel b-amarillo')],
+  ['mazos', 'Mazos', () => bloque('gMazo', 'panel b-amarillo')]
+], parte)}`;
+VISTAS.nuevos = ([parte] = []) => `${heroe({ foto: 'h-desierto', jefe: 'quigon', color: 'amarillo', t: 'Mazos nuevos', lema: 'Los que más ganan y los que más te van a gustar, para encontrar el próximo.', dice: 'Un mazo que gana y te aburre no lo vas a jugar. Buscá arriba, a la derecha.' })}${partes('nuevos', [
+  ['mapa', 'El mapa', () => bloque('grafico', 'panel b-amarillo')],
+  ['probar', 'Para probar', () => `${coleccion() ? '' : `<div class="aviso ancho">${cara('grievous', 's', 'amarillo')}<p><b>Todavía no sé qué cartas tenés</b><small>Con el archivo de tu colección de swudb te digo cuántas te faltan para cada mazo.</small></p>${irA('Subir mi colección', 'cartas/coleccion', 'mini')}</div>`}${bloque('nuevos', 'nuevos', 'div')}`],
+  ['gustos', 'Tus gustos', () => `<div class="dos">${bloque('duda', 'panel b-oro pregunta')}${bloque('gustosRes', 'panel b-verde')}</div>`]
+], parte)}`;
 alTema('ajuste gusto nuevo decision coleccion marca meta mio mazo combo partida cruce foto', 'grafico', 'nuevos'); alTema('ajuste gusto decision nuevo mio mazo', 'duda', 'gustosRes', 'gustosCab', 'gEstilo', 'gDinamica', 'gPersonajeL', 'gMazo', 'grogu', 'sugeridas');
 /* si cambia el ancho, las caras se acomodan de nuevo */
 let relojPlano = 0, anchoVisto = window.innerWidth; addEventListener('resize', () => { clearTimeout(relojPlano); relojPlano = setTimeout(() => { if (innerWidth !== anchoVisto) { anchoVisto = innerWidth; pintar('grafico'); } }, 180); });
 Object.assign(ACC, {
-  gusto: d => { const v = +d.v, m = doc('ajuste/gustos')?.[d.t]?.[d.id]; decirGusto(d.t, d.id, m === v ? null : v); },
+  gTodos: () => { U.gTodos = !U.gTodos; pintar('gDinamica', 'gPersonajeL', 'gMazo'); },
+  gusto: d => { const v = +d.v, m = tusVotos(d.t)[d.id]; decirGusto(d.t, d.id, m === v ? null : v); },
   saltarDuda: d => { const g = doc('ajuste/gustos'), b = objeto(g) ? g : {}; poner('ajuste/gustos', { ...b, salto: { ...(objeto(b.salto) ? b.salto : {}), [`${d.t}:${d.id}`]: hoy() }, f: ahora() }); },
   nuevoSel: d => { U.nuevo = d.id; pintar('grafico'); $('.planos .sel')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, todosP: () => { U.todosP = true; pintar('grafico'); }, ordenN: d => { U.ordenN = d.v; pintar('nuevos'); }, todosN: () => { U.todosN = !U.todosN; pintar('nuevos'); }
 });

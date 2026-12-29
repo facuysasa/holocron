@@ -7,9 +7,13 @@ B.plano = () => `<svg class="hilos" aria-hidden="true"></svg>${equipo('hyperspac
 B.modos = () => `<h2>En qué modo estamos</h2><p class="gris">Cambia quién va primero en cada vuelta. El crédito se usa entero en los tres.</p>${Object.entries(MODOS).map(([k, m]) => `<button type="button" class="md" data-a="modo" data-v="${k}" aria-pressed="${modo() === k}"><b>${m.n}</b><small>${m.d}</small></button>`).join('')}<div class="desp"><p class="gris">Van primero en cada vuelta</p><p class="duo">${losPrimeros().map(i => cara(i, 'm')).join('')}</p><p>${MODOS[modo()].t}</p></div>${misMazos().length > 1 ? `<label class="campo">Mazo principal<select data-i="principal">${misMazos().map(i => `<option value="${i}" ${i === principal() ? 'selected' : ''}>${esc(mazo(i).n)}</option>`).join('')}</select></label>` : ''}`;
 /* cuánto conocemos cada mazo, y con cuánto material lo estudió su agente. Primero, el pronóstico menos firme */
 B.saben = () => `<h2>Cuánto conocemos cada mazo</h2><ul class="filas dosm">${[...misMazos(), ...plantel('mando')].map(id => [id, conoce(id)]).filter(x => x[1]).sort((a, b) => a[1].nota - b[1].nota).map(([id, c]) => `<li><a href="#${esMio(id) ? 'mazo' : 'rival'}/${id}">${cara(id, 's')}<span class="f-n"><b>${esc(mazo(id).n)}</b><small>${c.partidas ? `Su agente vio ${cant(c.partidas, 'partida', 'partidas')}` : 'Su agente todavía no vio partidas'}${c.informes ? ` y dejó ${cant(c.informes, 'informe', 'informes')}` : ''}</small></span>${pips(c.nota, 'marfil')}<b class="nn">${diez(c.nota)}</b></a></li>`).join('')}</ul>`;
-VISTAS.agentes = () => `${heroe({ foto: 'h-luna', jefe: null, color: 'azul', t: 'Agentes', lema: `Son ${cuantosSomos()}, en cuatro equipos. Mirá cuándo trabajaron, a qué le dieron prioridad y qué les toca ahora. Más abajo, el mapa de quién le habla a quién.` })}
-  ${bloque('diaVueltas', 'panel b-oro')}<div class="dos vts">${bloque('vuelta', 'panel b-azul')}${bloque('proxima', 'panel b-verde')}</div>
-  <section class="panel b-oro"><div class="chips hist-t" role="group" aria-label="Historias" data-b="historias">${B.historias()}</div><div class="mapa" id="mapa">${B.plano()}</div><div class="relato" data-b="relato" aria-live="polite">${B.relato()}</div></section><div class="dos">${bloque('modos', 'panel b-verde')}${bloque('saben', 'panel b-rojo')}</div>${bloque('cadaUno', 'panel b-azul')}`;
+VISTAS.agentes = ([parte] = []) => `${heroe({ foto: 'h-luna', jefe: null, color: 'azul', t: 'Agentes', lema: `Son ${cuantosSomos()}, en cuatro equipos. Mirá cuándo trabajaron, a qué le dieron prioridad y qué les toca ahora.` })}${partes('agentes', [
+  ['hicieron', 'Qué hicieron', () => bloque('diaVueltas', 'panel b-oro') + bloque('vuelta', 'panel b-azul')],
+  ['sigue', 'Qué sigue', () => `<div class="dos vts">${bloque('proxima', 'panel b-verde')}${bloque('modos', 'panel b-verde')}</div>`],
+  ['mapa', 'Quién habla con quién', () => `<section class="panel b-oro"><div class="chips hist-t" role="group" aria-label="Historias" data-b="historias">${B.historias()}</div><div class="mapa" id="mapa">${B.plano()}</div><div class="relato" data-b="relato" aria-live="polite">${B.relato()}</div></section>`],
+  ['uno', 'Cada agente', () => bloque('cadaUno', 'panel b-azul')],
+  ['mazos', 'Qué mazos conocen', () => bloque('saben', 'panel b-rojo')]
+], parte)}`;
 LUEGO.agentes = () => montarMapa();
 alTema('ajuste mio', 'modos'); alTema('estudio partida mio cruce', 'saben');
 
@@ -45,7 +49,7 @@ function montarMapa() {
 
 function fichaAgente(id) {
   const a = agente(id), c = a.color, m = mazo(id), j = a.jefe && foto('j-' + id); if (!AGENTES[id] && !m) return;
-  dialogo(`<div class="fi-c ${c}">${j ? `<span class="cara xl ${c}"><img src="${esc(j)}" alt="${esc(a.n)}"></span>` : cara(id, 'xl')}<div><h2>${esc(a.n)}</h2><p class="t-${c}">${esc(a.rol)}</p><p>${esc(a.hace)}</p></div></div>${m ? medidas(id, true) : ''}
+  dialogo(`<div class="fi-c ${c}">${j ? `<span class="cara xl ${c}"><img src="${esc(j)}" alt="${esc(a.n)}"></span>` : cara(id, 'xl')}<div><h2>${esc(a.n)}</h2><p class="t-${c}">${esc(a.rol)}</p><p>${esc(a.hace)}</p></div></div>${m ? dosMedidas(id) : ''}
     <dl><dt>Equipo</dt><dd>${id === 'vos' ? 'Todos trabajan para vos' : EQUIPOS[a.eq].n}</dd>${a.porque ? `<dt>Por qué ese nombre</dt><dd>${esc(a.porque)}</dd>` : ''}<dt>Cuándo trabaja</dt><dd>${esc(a.cuando)}</dd>${a.mide ? `<dt>Se mide por</dt><dd>${esc(a.mide)}</dd>` : ''}</dl>${/^(vos|vacante|dojo)$/.test(id) ? '' : trabajoDe(id)}
     <h3>Habla con</h3><div class="habla">${hablaCon(id).slice(0, 14).map(h => `<button type="button" data-a="ficha" data-id="${esc(h)}">${cara(h, 'm')}<small>${nombreDe(h)}</small></button>`).join('')}</div>
     <div class="botones">${m ? irA(m.mio ? 'Ver mi mazo' : 'Ver a este rival', (m.mio ? 'mazo/' : 'rival/') + id, 'lleno') : id === 'yoda' || id === 'grogu' ? irA('Escribirle', 'chat', 'lleno') : id === 'dooku' ? irA('Ir al Dojo', 'dojo', 'lleno') : a.eq === 'hyperspace' ? irA('Ver qué miró', 'hyperspace', 'lleno') : ''}${btn('Cerrar', 'cerrar')}</div>`);

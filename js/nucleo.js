@@ -37,8 +37,8 @@ const hora = f => { const d = fecha(f); return `${z2(d.getHours())}:${z2(d.getMi
 const cuando = f => { if (!esDia(f)) return 'sin fecha'; const n = diasDesde(f), h = String(f).length > 10 ? ` a las ${hora(f)}` : ''; return n === 0 ? `hoy${h}` : n === 1 ? `ayer${h}` : `el ${corta(f)}${h}`; };
 const idNuevo = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-/* los nombres con guion no se parten al final del renglón */
-const unir = h => h.replace(/\b(BB|K|C|R2|L3|Qui|Obi|SWU|YT|T)-(?=(?:8|2SO|3PO|D2|37|Gon|Wan|DB|6)\b)/g, '$1-\u2060');
+/* los nombres con guion no se parten al final del renglón. Solo en lo que se lee: adentro de una etiqueta o de un cuadro de texto se guardaría con un carácter de más */
+const unir = h => h.replace(/<textarea[\s\S]*?<\/textarea>|<[^>]*>|\b(BB|K|C|R2|L3|Qui|Obi|SWU|YT|T)-(?=(?:8|2SO|3PO|D2|37|Gon|Wan|DB|6)\b)/g, (x, a) => a ? a + '-\u2060' : x);
 
 /* fotos: las del paquete privado (o, en la vista previa, los archivos de al lado). Sin foto se usa el emblema propio */
 const FOTOS = window.HOLOCRON_IMG || {};
@@ -73,8 +73,8 @@ const irA = (t, v, cls = '') => `<a class="btn ${cls}" href="#${v}">${t}</a>`;
 const U = { filtro: '', busca: '', historia: 0, paso: 0, apuntes: 'todos', torneo: 64, pliegos: {} };
 const B = {}, VISTAS = {}, LUEGO = {}, ACC = {}, CAMBIA = {}, RESUMEN = {};
 const bloque = (k, cls = '', tag = 'section', arg = '') => `<${tag} class="${cls}" data-b="${k}"${arg ? ` data-arg="${esc(arg)}"` : ''}>${B[k](arg)}</${tag}>`;
-/* si estabas leyendo lo último de la charla, lo sigue mostrando */
-function pintar(...ks) { for (const k of ks) $$(`[data-b="${k}"]`).forEach(e => { const f = document.activeElement, abajo = e.matches('.hilo') && e.scrollHeight - e.scrollTop - e.clientHeight < 90; if (!(e.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.type !== 'checkbox')) e.innerHTML = unir(B[k](e.dataset.arg || '')); if (abajo) bajarHilo(e); }); for (const k of ks) if (RESUMEN[k]) $$(`[data-res="${k}"]`).forEach(e => { e.innerHTML = unir(RESUMEN[k](e.dataset.arg)); }); }
+/* si estabas leyendo lo último de la charla, lo sigue mostrando, y lo que habías abierto queda abierto */
+function pintar(...ks) { for (const k of ks) $$(`[data-b="${k}"]`).forEach(e => { const f = document.activeElement, abajo = e.matches('.hilo') && e.scrollHeight - e.scrollTop - e.clientHeight < 90; if (!(e.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.type !== 'checkbox')) { const ren = () => $$('details > summary', e), antes = new Map(ren().map(s => [s.textContent, s.parentNode.open])); e.innerHTML = unir(B[k](e.dataset.arg || '')); if (antes.size) ren().forEach(s => { if (antes.has(s.textContent)) s.parentNode.open = antes.get(s.textContent); }); } if (abajo) bajarHilo(e); }); for (const k of ks) if (RESUMEN[k]) $$(`[data-res="${k}"]`).forEach(e => { e.innerHTML = unir(RESUMEN[k](e.dataset.arg)); }); }
 const heroe = ({ foto: f, jefe, color, t, lema, dice, extra = '' }) => `<header class="heroe b-${color}"><div class="cine">${foto(f) ? `<img src="${esc(foto(f))}" alt="">` : '<span class="estrellas"></span>'}</div>
   <div class="hc">${jefe ? `<button type="button" class="hjefe" data-a="ficha" data-id="${jefe}" aria-label="Ver a ${agente(jefe).n}">${foto('j-' + jefe) ? `<span class="cara xl ${color}"><img src="${esc(foto('j-' + jefe))}" alt="${agente(jefe).n}"></span>` : cara(jefe, 'xl', color)}</button>` : ''}<div class="ht"><h1>${t}</h1>${lema ? `<p class="lema">${lema}</p>` : ''}${dice ? `<p class="dice"><b class="t-${color}">${agente(jefe).n}</b> <span>«${dice}»</span></p>` : ''}${extra}</div></div></header>`;
 const vacio = (t, extra = '') => `<div class="vacio"><p>${t}</p>${extra}</div>`;

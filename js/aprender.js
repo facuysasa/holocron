@@ -159,7 +159,7 @@ B.mazoNumeros = id => {
 /* una clave de la memoria, como enlace a la página donde se ve */
 function verClave(k) {
   const [t, a, b] = String(k).split('/'), m = mazo(a), va = (n, u) => `<a href="#${esc(u)}">${esc(n)}</a>`;
-  return t === 'cruce' && m && mazo(b) ? va(`${m.n} contra ${mazo(b).n}`, `cruce/${a}/${b}`) : t === 'combo' && combo(a) ? va(texto(combo(a).n, 60), 'combo/' + a) : ['mazo', 'mio', 'estudio', 'rival'].includes(t) && m ? va(m.n, (m.mio ? 'mazo/' : 'rival/') + a) : t === 'nuevo' && m ? va(m.n, 'nuevos') : t === 'consejo' ? va('un consejo para vos', m || !doc(k)?.mazo ? 'hoy' : 'mazo/' + doc(k).mazo) : t === 'informe' && informe(a) ? va(a, 'informe/' + a) : { propuesta: va('un pedido para vos', 'hoy'), pregunta: va('una pregunta para vos', 'hoy'), cola: va('lo que se mira después', 'hyperspace'), meta: va('los números del meta', 'rivales'), agente: va('su forma de trabajar', 'agentes') }[t] || '';
+  return t === 'cruce' && m && mazo(b) ? va(`${m.n} contra ${mazo(b).n}`, `cruce/${a}/${b}`) : t === 'combo' && combo(a) ? va(texto(combo(a).n, 60), 'combo/' + a) : ['mazo', 'mio', 'estudio', 'rival'].includes(t) && m ? va(m.n, (m.mio ? 'mazo/' : 'rival/') + a) : t === 'hoja' && m ? va(`cómo juega ${m.n}`, 'hoja/' + a) : t === 'nuevo' && m ? va(m.n, 'nuevos') : t === 'consejo' ? va('un consejo para vos', m || !doc(k)?.mazo ? 'hoy' : 'mazo/' + doc(k).mazo) : t === 'informe' && informe(a) ? va(a, 'informe/' + a) : { propuesta: va('un pedido para vos', 'hoy'), pregunta: va('una pregunta para vos', 'hoy'), cola: va('lo que se mira después', 'hyperspace'), meta: va('los números del meta', 'rivales'), agente: va('su forma de trabajar', 'agentes') }[t] || '';
 }
 
 /* ---------- lo que se sabe de una carta ---------- */
@@ -172,8 +172,17 @@ function sabeDe(id) {
 
 /* ---------- los informes de tu Grok Bot ---------- */
 const informe = k => { const x = doc('informe/' + k); return objeto(x) && x.x ? x : null; };
-/* «LANDO-003» se vuelve un enlace si ese informe está en la memoria */
-const conRef = (t, menos) => String(t).replace(/\b[A-Z][A-Z0-9]{1,14}-\d{3}[a-z]?\b/g, k => k !== menos && informe(k) ? `<a href="#informe/${k}">${k}</a>` : k);
+/* los agentes citan por clave. «LANDO-003» se vuelve un enlace a ese informe, «r_wnu7ac» se lee «la partida del 26/12» y «cruce/obiwan/mace», «Obi-Wan azul contra Mace azul». También las del Dojo: una partida y una batalla */
+const CLAVES = { aprende: 'otro aprendizaje', decision: 'lo que decidiste', respuesta: 'lo que contestaste', mensaje: 'lo que escribiste', visto: 'algo que miró', leccion: 'una lección del Dojo', dialogo: 'una charla entre agentes', conclusion: 'las conclusiones de un duelo', informe: 'un informe', cruce: 'un cruce', combo: 'un combo', mazo: 'un mazo', estudio: 'lo que estudió', hoja: 'la hoja de un mazo', batalla: 'una batalla del Dojo', juego: 'una partida del Dojo', cola: 'algo que quedó por ver', partida: 'una partida' };
+const conRef = (t, menos) => String(t).replace(/\b[A-Z][A-Z0-9]{1,14}-\d{3}[a-z]?\b/g, k => k !== menos && informe(k) ? `<a href="#informe/${k}">${k}</a>` : k)
+  .replace(/(?<!["\w])https:\/\/(?:www\.)?karabuddy\.app\/r\/(r_[a-z0-9]{5,8})\b/g, '$1')
+  .replace(/(partidas? )?(?<![\/\w#])(r_[a-z0-9]{5,8})\b/g, (x, antes = '', k) => partida(k) ? `${antes}<a href="#partida/${k}">${antes ? '' : 'la partida '}del ${corta(partida(k).f)}</a>` : `${antes}<a href="https://karabuddy.app/r/${k}" target="_blank" rel="noopener noreferrer">${antes ? '' : 'una partida '}de KaraBuddy</a>`)
+  .replace(/(partida)?( del jugador)? ?(?<![\/\w#.-])(?:juego\/)?(m[a-z0-9]{10,13})\b/g, (x, p, j, k) => juego(k) ? `${p ? `partida${j ? ' tuya' : ''} ` : `${x[0] === ' ' ? ' ' : ''}la partida `}<a href="#repeticion/${k}">del ${corta(juego(k).f)}</a>` : x)
+  .replace(/(batalla |serie )?(?<![\/\w#.-])(?:batalla\/)?([a-zA-Z]\w*(?:-\w+)*-\d{4}(?:-\d)?)\b/g, (x, antes, k) => batalla(k) ? `${antes ? 'batalla' : 'la batalla'} de <a href="#batalla/${k}">${esc(mazo(batalla(k).a).n)} contra ${esc(mazo(batalla(k).b).n)}</a>` : x)
+  .replace(/(?<![\/\w#.])(aprende|decision|respuesta|mensaje|visto|leccion|dialogo|conclusion|informe|cruce|combo|mazo|estudio|hoja|meta|consejo|pregunta|batalla|juego|cola|partida)\/[\w-]+(?:\/[\w-]+)*/g, (k, de) => verClave(k) || CLAVES[de] || k)
+  .replace(/(?<!["\w])https:\/\/(?:www\.)?((?:&amp;|[^\s<>()«»&])*(?:&amp;|[^\s<>()«»&.,;:!?]))/g, (u, n) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${n.replace(/^([^\/]+)\/.*$/, '$1')}</a>`);
+/* un texto de los agentes, listo para mostrar */
+const legible = (t, n) => conRef(esc(texto(t, n)));
 const DE_GROK = { VER: 'dato', CALC: 'cuenta', HIP: 'estimacion' };
 /* Markdown sencillo. Primero se escapa todo: nada del informe se ejecuta. «menos» es el propio informe, para que no se enlace a sí mismo */
 function marcas(t, menos) {
@@ -191,7 +200,7 @@ function marcas(t, menos) {
   }
   abre(''); return h;
 }
-VISTAS.informe = ([id]) => { const x = informe(id); return `<div class="miga"><a href="#memoria">${ic('volver')}Memoria</a><span>${esc(id || '')}</span></div><section class="panel b-azul">${x ? `<p class="n-l">${quien(texto(x.de, 20) || 'huyang')}<span>${nombreDe(texto(x.de, 20) || 'huyang')}</span><span class="gris">${esc(id)}${x.f ? `, ${cuando(x.f)}` : ''}</span></p><article class="inf">${marcas(x.x, id)}</article>` : vacio('Ese informe no está en la memoria.')}</section>`; };
+VISTAS.informe = ([id]) => { const x = informe(id); return `<div class="miga"><a href="#memoria/informes">${ic('volver')}Informes</a><span>${esc(id || '')}</span></div><section class="panel b-azul">${x ? `<p class="n-l">${quien(texto(x.de, 20) || 'huyang')}<span>${nombreDe(texto(x.de, 20) || 'huyang')}</span><span class="gris">${esc(id)}${x.f ? `, ${cuando(x.f)}` : ''}</span></p><article class="inf">${marcas(x.x, id)}</article>` : vacio('Ese informe no está en la memoria.')}</section>`; };
 const informes = () => docs('informe').filter(([, x]) => objeto(x) && x.x).sort((a, b) => String(b[1].f || '').localeCompare(String(a[1].f || '')) || b[0].localeCompare(a[0]));
 B.biblioteca = () => {
   const l = informes(); if (!l.length) return `<h2>Los informes de tu Grok Bot</h2><p class="gris">Cuando lo conectes, copia acá su biblioteca entera. No se pierde ni se mueve nada: sus archivos siguen donde están.</p>`; const q = llano(U.buscaI || ''), v = q.length > 1 ? l.filter(([k, x]) => q.split(' ').every(p => llano(`${k} ${x.t || ''} ${agente(x.de).n}`).includes(p) || llano(x.x).includes(p))) : l;
