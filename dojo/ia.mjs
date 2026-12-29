@@ -215,7 +215,7 @@ export class Cabeza {
   /* la copia tiene que estar siempre igual que la mesa de verdad. Si algo la corrió, se arma otra con las mismas decisiones: así la IA nunca piensa sobre una mesa que no existe */
   async alDia(mesa) {
     try { this.seguir(mesa.dec); if (this.vista(this.p) === this.vista(mesa)) return this; } catch { /* si no pudo seguirla, también se arma otra */ }
-    const c = await Cabeza.abrir(mesa.motor, { semilla: mesa.semilla, ...mesa.mazos }, this.P, mesa.dec, this.s, this.S); c.arreglos = (this.arreglos || 0) + 1; return c;
+    const c = await Cabeza.abrir(mesa.motor, { semilla: mesa.semilla, elige: mesa.elige, cede: mesa.cede, ...mesa.mazos }, this.P, mesa.dec, this.s, this.S); c.arreglos = (this.arreglos || 0) + 1; return c;
   }
   pregunta(l) { this.p.g.currentActionWindow?.mostrar(); return this.p.pregunta(l); }
   carta(u) { return this.p.g.findAnyCardInAnyList(u); }
@@ -353,7 +353,7 @@ export class Cabeza {
   /* ---- decidir ---- */
   /* qué hacer con lo que hay que elegir ahora. hondo: mira también qué contestaría el rival; ancho: a cuántas jugadas; ms: el tiempo que tiene */
   pensar(l, op) { const g = this.p.g; g.tomar(); try { return this.decidir(l, op); } finally { g.dejar(); } }
-  decidir(l, op = {}) { const q = this.pregunta(l); if (!q) return null; if (q.tipo === 'accion') return this.accion(l, op); if (q.tipo === 'recurso') return this.recursos(l, q, op.azar); if (q.tipo === 'mulligan') return this.mulligan(l, q, op.azar); if (q.tipo === 'initiative') return { l, tipo: q.tipo, dec: [[l, (q.ops.find(o => /Yourself|You/.test(o.k[2])) || q.ops[0]).k, '']] }; return this.suelta(l, q); }
+  decidir(l, op = {}) { const q = this.pregunta(l); if (!q) return null; if (q.tipo === 'accion') return this.accion(l, op); if (q.tipo === 'recurso') return this.recursos(l, q, op.azar); if (q.tipo === 'mulligan') return this.mulligan(l, q, op.azar); if (q.tipo === 'initiative') { const cede = this.p.cede.includes(l); return { l, tipo: q.tipo, cede, dec: [[l, (q.ops.find(o => (cede ? /Opponent/ : /Yourself|You/).test(o.k[2])) || q.ops[0]).k, '']] }; } return this.suelta(l, q); }
   accion(l, { hondo = 0, tope = 26, ancho = 5, mezcla = MEZCLA, ms = 0, azar = 0, cuenta = false, muestras = 1, conMano = false } = {}) {
     const p = this.p, g = p.g, fuera = g.marcar(), sabe = new Set(p.jugador(l).hand.map(c => c.uuid)), hasta = ms ? performance.now() + ms : 0; this.nodos = 0; let m = null;
     try {
